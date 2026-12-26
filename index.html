@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- O site só pode falar com o TMDB; nada mais sai daqui -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.themoviedb.org; img-src 'self' https://image.tmdb.org data:; media-src blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<!-- O site só pode falar com o TMDB (fichas) e o AniList (personagens do avatar); nada mais sai daqui -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.themoviedb.org https://graphql.anilist.co https://s4.anilist.co; img-src 'self' https://image.tmdb.org https://s4.anilist.co data:; media-src blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b0b0f">
 <meta name="color-scheme" content="dark">
@@ -30,12 +30,15 @@
     <nav id="menu" aria-label="Principal"><a href="#/">Início</a><a href="#/filmes">Filmes</a><a href="#/series">Séries</a><a href="#/lista">Minha lista</a></nav>
     <label class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="busca" type="search" placeholder="Buscar" aria-label="Buscar título ou ator" autocomplete="off"></label>
     <button class="redondo" data-acao="ajustes" aria-label="Ajustes" title="Ajustes"></button>
+    <button id="eu" data-acao="perfis"></button>
   </div>
 </header>
 <div id="faixa" role="status" hidden></div>
 <main id="tela"><noscript>O MENDES MTV precisa de JavaScript.</noscript></main>
 <div id="player" hidden></div>
 <dialog id="ajustes" class="janela" aria-label="Ajustes"></dialog>
+<dialog id="quem" aria-label="Perfis"></dialog>
+<dialog id="editar" class="janela" aria-label="Editar perfil"></dialog>
 <dialog id="corrigir" class="janela" aria-label="Corrigir título"></dialog>
 <dialog id="caminho" class="janela pequena" aria-label="Caminho da pasta"></dialog>
 <div id="aviso" role="status"></div>

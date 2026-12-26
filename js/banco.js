@@ -1,5 +1,5 @@
 /* Guarda no navegador: a permissão da pasta, a lista de arquivos e as fichas do TMDB (IndexedDB);
-   ajustes, progresso e lista pessoal (localStorage). Tudo com o prefixo "mendes-mtv", porque os
+   perfis, ajustes, progresso e lista de cada um (localStorage). Tudo com o prefixo "mendes-mtv", porque os
    outros apps do mesmo endereço github.io dividem o mesmo armazenamento. */
 let bd;
 const abrir = () => bd ||= new Promise((ok, erro) => {
@@ -19,29 +19,81 @@ export async function lerFichas() {
 
 const P = "mendes-mtv:";
 const lerLS = (k, padrao) => { try { return { ...padrao, ...JSON.parse(localStorage.getItem(P + k) || "{}") }; } catch { return { ...padrao }; } };
-export const ajustes = lerLS("ajustes", { chave: "", titulos: "en", sinopses: "pt", caminho: "", proximo: true, legenda: "pt", tamanhoLegenda: 100, volume: 1 });
-export const progresso = lerLS("progresso", {});
-export const lista = lerLS("lista", {});
+/* Cada perfil tem o seu progresso, a sua lista e os seus gostos (idiomas, legenda, volume).
+   A pasta, a chave do TMDB, as fichas e as correções são de todos.
+   O primeiro perfil (p1) usa os nomes antigos, sem sufixo: quem já usava o site não perde nada. */
+const GOSTOS = { titulos: "en", sinopses: "pt", proximo: true, legenda: "pt", tamanhoLegenda: 100, volume: 1 };
+const sufixo = (id) => (id === "p1" ? "" : "@" + id);
+const salvar = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); return true; } catch (e) { console.warn(e); return false; } };
+const gostosDe = (x) => Object.fromEntries(Object.keys(GOSTOS).filter((k) => typeof x?.[k] === typeof GOSTOS[k]).map((k) => [k, x[k]]));
+
+export const perfis = lerLS("perfis", { atual: "p1", todos: [] });
+if (!Array.isArray(perfis.todos) || !perfis.todos.length) perfis.todos = [{ id: "p1", nome: "", avatar: {} }];
+if (!perfis.todos.some((p) => p.id === perfis.atual)) perfis.atual = perfis.todos[0].id;
+export const perfilAtual = () => perfis.todos.find((p) => p.id === perfis.atual);
+export const salvarPerfis = () => salvar("perfis", perfis);
+
+export const ajustes = { ...lerLS("ajustes", { chave: "", caminho: "" }) };
+export const progresso = {}, lista = {};
 export const correcoes = lerLS("correcoes", {});     // grupo → id certo no TMDB
-const salvar = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) { console.warn(e); } };
-export const salvarAjustes = () => salvar("ajustes", ajustes);
-export const salvarProgresso = () => salvar("progresso", progresso);
-export const salvarLista = () => salvar("lista", lista);
+
+// os objetos são os mesmos a vida toda; ao trocar de perfil, muda só o conteúdo
+const encher = (alvo, novo) => { for (const k of Object.keys(alvo)) delete alvo[k]; Object.assign(alvo, novo); };
+const lerGostos = (id) => ({ ...GOSTOS, ...(id === "p1" ? gostosDe(lerLS("ajustes", {})) : {}), ...gostosDe(lerLS("gostos" + sufixo(id), {})) });
+export function usarPerfil(id) {
+  perfis.atual = id; salvarPerfis();
+  encher(progresso, lerLS("progresso" + sufixo(id), {})); encher(lista, lerLS("lista" + sufixo(id), {}));
+  Object.assign(ajustes, lerGostos(id));
+}
+usarPerfil(perfis.atual);
+const novoId = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+export function criarPerfil(dados) { const p = { id: novoId(), nome: "", avatar: {}, ...dados }; perfis.todos.push(p); if (!salvarPerfis()) { perfis.todos.pop(); return null; } return p; }
+export function excluirPerfil(id) {
+  if (perfis.todos.length < 2) return;
+  perfis.todos = perfis.todos.filter((p) => p.id !== id);
+  for (const k of ["progresso", "lista", "gostos"]) localStorage.removeItem(P + k + sufixo(id));
+  if (perfis.atual === id) usarPerfil(perfis.todos[0].id); else salvarPerfis();
+}
+
+export const salvarAjustes = () => { salvar("ajustes", { chave: ajustes.chave, caminho: ajustes.caminho }); salvar("gostos" + sufixo(perfis.atual), gostosDe(ajustes)); };
+export const salvarProgresso = () => salvar("progresso" + sufixo(perfis.atual), progresso);
+export const salvarLista = () => salvar("lista" + sufixo(perfis.atual), lista);
 export const salvarCorrecoes = () => salvar("correcoes", correcoes);
 
-export function exportar() {
-  const { chave, volume, ...a } = ajustes;            // a chave do TMDB não vai no arquivo
-  return JSON.stringify({ app: "mendes-mtv", versao: 1, data: new Date().toISOString(), ajustes: a, progresso, lista, correcoes }, null, 1);
+export function exportar() {                          // a chave do TMDB não vai no arquivo
+  return JSON.stringify({ app: "mendes-mtv", versao: 2, data: new Date().toISOString(), caminho: ajustes.caminho, correcoes,
+    perfis: perfis.todos.map(({ id, nome, avatar }) => ({ nome, avatar, gostos: lerGostos(id), progresso: lerLS("progresso" + sufixo(id), {}), lista: lerLS("lista" + sufixo(id), {}) })) }, null, 1);
 }
 const objeto = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
+/** Só aceita o que o próprio site grava: um arquivo mexido não injeta endereço nem código. */
+export function avatarSeguro(a) {
+  a = objeto(a); const r = {}, src = a.img?.src;
+  if (typeof src === "string" && /^(data:image\/(jpeg|png|webp);base64,[\w+/=]+|https:\/\/s4\.anilist\.co\/[\w\-./]+)$/.test(src)) r.img = { src, nome: String(a.img.nome || "").slice(0, 80) };
+  if (typeof a.emoji === "string") r.emoji = a.emoji.slice(0, 16);
+  if (/^#[0-9a-f]{6}$/i.test(a.cor)) r.cor = a.cor;
+  return r;
+}
+function juntar(id, x) {                              // em cada item vale o registro mais recente
+  const p = lerLS("progresso" + sufixo(id), {}), l = lerLS("lista" + sufixo(id), {});
+  for (const [k, v] of Object.entries(objeto(x.progresso))) if (v && typeof v === "object" && (!p[k] || (p[k].q || 0) < (v.q || 0))) p[k] = { t: +v.t || 0, d: +v.d || 0, v: !!v.v, q: +v.q || 0 };
+  for (const [k, v] of Object.entries(objeto(x.lista))) l[k] ||= +v || Date.now();
+  salvar("progresso" + sufixo(id), p); salvar("lista" + sufixo(id), l);
+  salvar("gostos" + sufixo(id), { ...lerGostos(id), ...gostosDe(objeto(x.gostos)) });
+}
 export function importar(texto) {
   const d = JSON.parse(texto);
   if (d?.app !== "mendes-mtv") throw new Error("não é um backup do MENDES MTV");
-  const { chave, ...a } = objeto(d.ajustes);
-  for (const k of Object.keys(a)) if (k in ajustes && typeof a[k] === typeof ajustes[k]) ajustes[k] = a[k];
-  // junta: em cada item vale o registro mais recente
-  for (const [k, v] of Object.entries(objeto(d.progresso))) if (v && typeof v === "object" && (!progresso[k] || (progresso[k].q || 0) < (v.q || 0))) progresso[k] = { t: +v.t || 0, d: +v.d || 0, v: !!v.v, q: +v.q || 0 };
-  for (const [k, v] of Object.entries(objeto(d.lista))) lista[k] ||= +v || Date.now();
+  const antigo = !Array.isArray(d.perfis), caminho = antigo ? d.ajustes?.caminho : d.caminho;
+  if (typeof caminho === "string" && caminho) ajustes.caminho = caminho;
+  if (antigo) juntar(perfis.atual, { progresso: d.progresso, lista: d.lista, gostos: d.ajustes });
+  else for (const x of d.perfis.map(objeto)) {
+    const nome = String(x.nome || "").slice(0, 30), igual = (p) => p.nome.trim().toLowerCase() === nome.trim().toLowerCase();
+    let p = perfis.todos.find(igual);
+    // aparelho novo: o perfil vazio que já existe vira o primeiro do backup
+    if (!p) { p = perfis.todos.find((y) => !y.nome); if (p) Object.assign(p, { nome, avatar: avatarSeguro(x.avatar) }); else p = criarPerfil({ nome, avatar: avatarSeguro(x.avatar) }); }
+    if (p) juntar(p.id, x);
+  }
   for (const [k, v] of Object.entries(objeto(d.correcoes))) if (+v) correcoes[k] = +v;
-  salvarAjustes(); salvarProgresso(); salvarLista(); salvarCorrecoes();
+  salvarCorrecoes(); salvar("ajustes", { chave: ajustes.chave, caminho: ajustes.caminho });
+  usarPerfil(perfis.atual);
 }

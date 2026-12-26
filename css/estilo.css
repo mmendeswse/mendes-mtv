@@ -240,3 +240,30 @@ summary { cursor: pointer; color: var(--texto); font-weight: 500; }
   .episodios li { grid-template-columns: 116px minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* ---------- perfis ---------- */
+.avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: var(--av); color: #fff; font-weight: 700; font-size: 17px; flex: none; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.avatar .emoji { font-size: 1.25em; line-height: 1; }
+.avatar.grande { width: 100%; height: auto; aspect-ratio: 1; font-size: 58px; }
+.avatar.mais { background: var(--vidro2); color: var(--suave); }
+#eu { border-radius: 50%; margin-left: 4px; } #eu:hover .avatar { box-shadow: 0 0 0 2px #fff; }
+#quem { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: 70px var(--lado); background: var(--fundo); color: var(--texto); overflow-y: auto; }
+#quem[open] { display: grid; align-content: center; justify-items: center; gap: 44px; }
+#quem h1 { font-size: clamp(32px, 5vw, 58px); font-weight: 800; letter-spacing: -.03em; text-align: center; }
+#quem ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 30px clamp(18px, 3vw, 40px); }
+#quem li { width: clamp(112px, 13vw, 160px); display: grid; justify-items: center; align-content: start; gap: 12px; }
+#quem li > button:first-child { width: 100%; display: grid; gap: 14px; color: var(--suave); border-radius: 14px; } #quem li b { font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+#quem li > button:first-child:hover, #quem [aria-current] { color: var(--texto); }
+#quem li > button:first-child:hover .avatar { box-shadow: 0 0 0 4px #fff; } #quem [aria-current] .avatar { box-shadow: 0 0 0 4px var(--luz); }
+#quem > .redondo { position: absolute; top: 20px; right: var(--lado); font-size: 20px; }
+#editar .corpo { display: block; padding-bottom: 0; }
+.quem-sou { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 24px; align-items: center; } .quem-sou label { display: grid; gap: 7px; }
+.cores, .emojis { display: flex; flex-wrap: wrap; gap: 9px; } .emojis { margin-top: 16px; gap: 4px; }
+.cores button { width: 36px; height: 36px; border-radius: 50%; background: var(--av); } .cores [aria-pressed=true] { box-shadow: 0 0 0 3px #15151b, 0 0 0 5px #fff; }
+.emojis button { width: 44px; height: 44px; border-radius: 12px; font-size: 25px; } .emojis button:hover, .emojis [aria-pressed=true] { background: rgb(255 255 255 / .2); }
+#e-busca { width: 100%; } .galeria { margin-top: 14px; color: var(--suave); min-height: 150px; } .galeria h4 { margin: 14px 0 0; font-weight: 500; color: var(--texto); }
+.galeria .trilho { padding: 9px 4px; gap: 12px; } .galeria button { flex: 0 0 82px; font-size: 13px; color: var(--suave); } .galeria img { width: 82px; height: 82px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; background: #26262e; display: block; margin-bottom: 6px; }
+.galeria button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .galeria [aria-pressed=true] img { box-shadow: 0 0 0 3px var(--luz); }
+#editar footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 0 20px; background: #15151b; border-top: 1px solid var(--linha); } #editar footer p { flex: 1 1 100%; }
+@media (max-width: 860px) { #menu a { padding: 8px 9px; } .quem-sou { grid-template-columns: 84px minmax(0, 1fr); } }

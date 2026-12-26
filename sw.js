@@ -3,8 +3,8 @@
    Capas do TMDB: cópia guardada primeiro. Os caches têm o prefixo "mendes-mtv-" porque os outros
    apps do mesmo endereço github.io dividem o mesmo espaço: nunca apague os que não são daqui. */
 const SITE = "mendes-mtv-site-v1", CAPAS = "mendes-mtv-capas";
-const ARQUIVOS = ["./", "css/estilo.css", "manifest.json", "favicon.svg", "assets/fonts/gabarito.woff2", "assets/icon-192.png", "apple-touch-icon.png",
-  ...["app", "util", "banco", "nomes", "legendas", "pasta", "tmdb", "biblioteca", "telas", "player"].map((x) => `js/${x}.js`)];
+const ARQUIVOS = ["./", "css/estilo.css", "manifest.json", "favicon.svg", "assets/fonts/gabarito.woff2", "assets/icon-192.png", "apple-touch-icon.png", "dados/personagens.json",
+  ...["app", "util", "banco", "nomes", "legendas", "pasta", "tmdb", "biblioteca", "telas", "player", "perfis"].map((x) => `js/${x}.js`)];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(SITE).then((c) => c.addAll(ARQUIVOS.map((a) => new Request(a, { cache: "no-cache" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("mendes-mtv-") && k !== SITE && k !== CAPAS).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

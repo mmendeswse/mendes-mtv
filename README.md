@@ -36,6 +36,13 @@ A chave é um código grátis que traz as capas, as sinopses e os episódios.
 
 O “Token de leitura da API” também funciona. Não coloque a chave em nenhum arquivo deste repositório: ele é público.
 
+### Perfis
+
+Toque no círculo no alto à direita para criar um perfil para cada pessoa, com nome e foto, personagem ou emoji. Cada
+perfil tem a sua lista, o “Continuar assistindo”, os vistos e os idiomas. A pasta, a chave e as fichas são de todos.
+Com mais de um perfil, o site pergunta “Quem vai assistir?” ao abrir. Os perfis ficam neste aparelho e vão no backup;
+eles separam as listas, mas não têm senha.
+
 ### Outras visitas no computador
 
 Na próxima visita, o Chrome pergunta de novo se o site pode ler a pasta. Escolha **Permitir em todas as
@@ -66,7 +73,8 @@ Legendas e áudios embutidos no MKV só podem ser trocados no VLC.
 - Os vídeos nunca saem do aparelho, e o site só pede permissão de leitura.
 - Para achar capas e sinopses, o **nome e o ano** de cada título vão para a busca do TMDB. Sem chave, nada é enviado.
 - A chave, o progresso e a lista ficam no navegador. A chave não entra no backup nem neste repositório.
-- A regra de segurança no `index.html` impede a página de falar com qualquer endereço que não seja o TMDB.
+- Os personagens do avatar vêm do AniList. O que você digitar na busca de personagens vai para lá.
+- A regra de segurança no `index.html` impede a página de falar com qualquer outro endereço além do TMDB e do AniList.
 
 ## Publicar
 
@@ -81,6 +89,7 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/tmdb.js` | Busca e fichas, sempre em inglês e português |
 | `js/biblioteca.js` | Junta arquivos, fichas e progresso |
 | `js/telas.js`, `js/player.js`, `js/legendas.js` | Telas, player e legendas |
+| `js/perfis.js` | Perfis e editor de avatar (`dados/personagens.json` é a galeria, a mesma do app de finanças) |
 | `js/banco.js` | O que fica guardado no navegador, e o backup |
 | `sw.js` | Abre sem internet e guarda as capas já vistas |
 
