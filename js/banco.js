@@ -1,9 +1,9 @@
 /* Guarda no navegador: a permissão da pasta, a lista de arquivos e as fichas do TMDB (IndexedDB);
-   ajustes, progresso e lista pessoal (localStorage). Tudo com o prefixo "mendesflix", porque os
+   ajustes, progresso e lista pessoal (localStorage). Tudo com o prefixo "mendes-mtv", porque os
    outros apps do mesmo endereço github.io dividem o mesmo armazenamento. */
 let bd;
 const abrir = () => bd ||= new Promise((ok, erro) => {
-  const p = indexedDB.open("mendesflix", 1);
+  const p = indexedDB.open("mendes-mtv", 1);
   p.onupgradeneeded = () => { p.result.createObjectStore("geral"); p.result.createObjectStore("fichas"); };
   p.onsuccess = () => ok(p.result); p.onerror = () => erro(p.error);
 });
@@ -17,7 +17,7 @@ export async function lerFichas() {
   return new Map(a.result.map((k, i) => [k, b.result[i]]));
 }
 
-const P = "mendesflix:";
+const P = "mendes-mtv:";
 const lerLS = (k, padrao) => { try { return { ...padrao, ...JSON.parse(localStorage.getItem(P + k) || "{}") }; } catch { return { ...padrao }; } };
 export const ajustes = lerLS("ajustes", { chave: "", titulos: "en", sinopses: "pt", caminho: "", proximo: true, legenda: "pt", tamanhoLegenda: 100, volume: 1 });
 export const progresso = lerLS("progresso", {});
@@ -31,12 +31,12 @@ export const salvarCorrecoes = () => salvar("correcoes", correcoes);
 
 export function exportar() {
   const { chave, volume, ...a } = ajustes;            // a chave do TMDB não vai no arquivo
-  return JSON.stringify({ app: "mendesflix", versao: 1, data: new Date().toISOString(), ajustes: a, progresso, lista, correcoes }, null, 1);
+  return JSON.stringify({ app: "mendes-mtv", versao: 1, data: new Date().toISOString(), ajustes: a, progresso, lista, correcoes }, null, 1);
 }
 const objeto = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
 export function importar(texto) {
   const d = JSON.parse(texto);
-  if (d?.app !== "mendesflix") throw new Error("não é um backup do Mendesflix");
+  if (d?.app !== "mendes-mtv") throw new Error("não é um backup do Mendes MTV");
   const { chave, ...a } = objeto(d.ajustes);
   for (const k of Object.keys(a)) if (k in ajustes && typeof a[k] === typeof ajustes[k]) ajustes[k] = a[k];
   // junta: em cada item vale o registro mais recente

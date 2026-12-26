@@ -25,14 +25,14 @@ function desenhar({ manter = false } = {}) {
   if (r !== "busca" && document.activeElement !== $("#busca")) $("#busca").value = "";
   let html, nome = "";
   const f = { ...filtros[r], rota: r };
-  if (!B.itens.length) html = B.varrendo ? `<div class="bemvindo"><div><h1>Lendo a pasta…</h1><p id="andamento">Procurando vídeos em “${esc(B.nome)}”.</p></div></div>` : telas.boasVindas(pasta.suportado());
+  if (!B.itens.length) html = B.varrendo ? `<div class="bemvindo"><div><h1>Lendo a pasta…</h1><p id="andamento">Procurando vídeos em “${esc(B.nome)}”.</p></div></div>` : telas.boasVindas();
   else if (r === "filmes") html = telas.grade(nome = "Filmes", B.itens.filter((i) => i.tipo === "filme"), f);
   else if (r === "series") html = telas.grade(nome = "Séries", B.itens.filter((i) => i.tipo === "serie"), f);
   else if (r === "lista") html = telas.grade(nome = "Minha lista", bib.minhaLista(), { ordem: "nome", vazio: "Sua lista está vazia. Abra um título e aperte “Minha lista” para guardar aqui." });
   else if (r === "busca") html = busca(p || ""), nome = "Busca";
   else if (r === "titulo") { const it = achar(p); if (it) { html = telas.titulo(it, temporada); nome = it.titulo; } else html = `<div class="pagina"><p class="vazio">Este título não está mais na pasta.</p><a class="botao" href="#/">Ir para o início</a></div>`; }
   else html = telas.inicio();
-  document.title = nome ? nome + " · Mendesflix" : "Mendesflix";
+  document.title = nome ? nome + " · Mendes MTV" : "Mendes MTV";
   tela.innerHTML = html; ambiente();
   for (const [k, x] of Object.entries(filas)) { const t = $(`[data-fila="${CSS.escape(k)}"] .trilho`, tela); if (t) t.scrollLeft = x; }
   scrollTo(0, mesma ? y : voltando ? rolagens[chave] || 0 : 0); voltando = false;
@@ -64,6 +64,7 @@ async function assistir(id, chave) {
 }
 /** Confere a permissão da pasta. O Chrome só mostra a pergunta logo depois de um clique. */
 async function liberar() {
+  if (!B.pasta) { aviso("Aponte a pasta de novo para assistir."); faixa(); return false; }
   try {
     if ((await bib.acesso(false)) === "granted" || (await bib.acesso(true)) === "granted") { faixa(); return true; }
     aviso("O Chrome precisa da sua permissão para ler a pasta.");
@@ -91,6 +92,8 @@ document.addEventListener("click", async (e) => {
     case "ajustes": return abrirAjustes();
     case "chave": return abrirAjustes("chave");
     case "pasta": return trocar();
+    case "arquivos": return trocar(true);
+    case "instalar": convite.prompt(); await convite.userChoice; convite = null; return abrirAjustes();
     case "liberar": if (await liberar()) atualizar(); return;
     case "atualizar": if (await liberar()) atualizar(true); return;
     case "rolar": { const t = $(".trilho", b.parentNode); return t.scrollBy({ left: d.n * t.clientWidth * 0.85, behavior: "smooth" }); }
@@ -122,10 +125,9 @@ setInterval(() => {
 }, 9000);
 
 /* ---------- pasta ---------- */
-async function trocar() {
-  if (!pasta.suportado()) return aviso("Abra no Chrome ou no Edge, num computador, para escolher a pasta.");
+async function trocar(soltos = false) {
   try {
-    const antes = B.nome; await bib.trocarPasta();
+    const antes = B.nome; await bib.trocarPasta(soltos);
     if (antes && antes !== B.nome) { ajustes.caminho = ""; salvarAjustes(); }
     $("#ajustes").close?.(); aviso(`${plural(B.arquivos.length, "vídeo encontrado", "vídeos encontrados")} em “${B.nome}”.`);
     if (!ajustes.chave) abrirAjustes("chave");
@@ -145,6 +147,7 @@ async function atualizar(contar = false) {
 let semHD = false;
 async function faixa() {
   const f = $("#faixa"); let h = "";
+  if (!B.pasta && B.itens.length && !B.varrendo) h = `<span>Para assistir, aponte de novo onde estão as mídias.</span>${pasta.suportado() || pasta.aceitaPasta() ? `<button class="mini" data-acao="pasta">Escolher a pasta</button>` : ""}${pasta.suportado() ? "" : `<button class="mini" data-acao="arquivos">Escolher arquivos</button>`}`;
   if (B.pasta && !B.varrendo) {
     const p = await bib.acesso(false).catch(() => "prompt");
     if (p !== "granted") h = `<span>O Chrome precisa da sua permissão para ler “${esc(B.nome)}”. Escolha “Permitir em todas as visitas” para não perguntar mais.</span><button class="mini" data-acao="liberar">Liberar a pasta</button>`;
@@ -171,11 +174,20 @@ bib.eventos.addEventListener("estado", () => {
   if (B.varrendo && !B.itens.length && rota()[0] !== "assistir") desenhar({ manter: true });
 });
 
+/* ---------- instalar como aplicativo ---------- */
+let convite = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); convite = e; });
+function instalacao() {
+  if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "";
+  const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o Mendes MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>`;
+}
+
 /* ---------- ajustes ---------- */
 function abrirAjustes(foco) {
   const d = $("#ajustes"), op = (n, l) => `<span class="escolha" role="group">${l.map(([v, t]) => `<label><input type="radio" name="${n}" value="${v}" ${ajustes[n] === v ? "checked" : ""}><span>${t}</span></label>`).join("")}</span>`;
   d.innerHTML = `<header><h2>Ajustes</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo">
-    <section><h3>Pasta dos vídeos</h3><p id="a-pasta"></p><div class="acoes"><button class="botao" data-acao="pasta">${icone("pasta")}${B.pasta ? "Trocar a pasta" : "Escolher a pasta"}</button>${B.pasta ? `<button class="botao" data-acao="atualizar">Procurar novidades</button>` : ""}</div>
+    <section><h3>Pasta dos vídeos</h3><p id="a-pasta"></p><div class="acoes"><button class="botao" data-acao="pasta">${icone("pasta")}${B.pasta ? "Trocar a pasta" : "Escolher a pasta"}</button>${pasta.suportado() ? "" : `<button class="botao" data-acao="arquivos">Escolher arquivos</button>`}${B.pasta && !B.pasta.mapa ? `<button class="botao" data-acao="atualizar">Procurar novidades</button>` : ""}</div>
       <p class="ajuda">Mudou de HD ou de computador? Escolha a pasta no lugar novo. Capas, progresso e lista continuam valendo se os nomes forem os mesmos.</p></section>
     <section><h3><label for="a-chave">Chave do TMDB</label></h3><form id="f-chave"><input id="a-chave" type="password" value="${esc(ajustes.chave)}" autocomplete="off" spellcheck="false" placeholder="Cole aqui a chave da API"><button class="botao forte">Salvar</button></form><p id="a-resposta" role="status"></p>
       <details class="ajuda" ${ajustes.chave ? "" : "open"}><summary>Onde pego a chave?</summary><ol>
@@ -186,16 +198,17 @@ function abrirAjustes(foco) {
       <p class="ajuda">A chave fica só neste navegador. Em outro computador, cole de novo.</p></section>
     <section><h3>Idioma</h3><p class="par"><span>Nomes</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p></section>
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
-      <label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
-      <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p></section>
+      ${pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
+      <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
+    ${instalacao()}
     <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda progresso, vistos, lista, correções e ajustes. A chave do TMDB não vai no arquivo.</p></section>
-    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do computador, e o site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Mendesflix ${VERSAO}.</p></section></div>`;
+    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho, e o site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Mendes MTV ${VERSAO}.</p></section></div>`;
   estadoAjustes(); if (!d.open) d.showModal();
   if (foco === "chave") { $("#a-chave").focus(); $("#a-chave").closest("section").scrollIntoView({ block: "center" }); }
 }
 function estadoAjustes() {
   const s = B.itens.filter((i) => i.tipo === "serie").length, sem = B.itens.filter((i) => !i.ficha).length;
-  $("#a-pasta").textContent = B.varrendo ? "Lendo a pasta…" : !B.pasta ? "Nenhuma pasta escolhida." : `“${B.nome}”: ${plural(B.itens.length - s, "filme", "filmes")} e ${plural(s, "série", "séries")}, ${plural(B.arquivos.length, "vídeo", "vídeos")}.${B.buscando ? ` Buscando fichas: ${B.buscando.feito} de ${B.buscando.total}.` : ajustes.chave && sem ? ` ${plural(sem, "título", "títulos")} sem ficha.` : ""}`;
+  $("#a-pasta").textContent = B.varrendo ? "Lendo a pasta…" : !B.itens.length ? "Nenhuma pasta escolhida." : `“${B.nome}”: ${plural(B.itens.length - s, "filme", "filmes")} e ${plural(s, "série", "séries")}, ${plural(B.arquivos.length, "vídeo", "vídeos")}.${B.buscando ? ` Buscando fichas: ${B.buscando.feito} de ${B.buscando.total}.` : ajustes.chave && sem ? ` ${plural(sem, "título", "títulos")} sem ficha.` : ""}`;
 }
 $("#ajustes").addEventListener("submit", async (e) => {
   e.preventDefault(); const c = $("#a-chave").value.trim(), r = $("#a-resposta"); r.className = "";
@@ -212,10 +225,10 @@ $("#ajustes").addEventListener("change", (e) => {
   else if (i.id === "a-caminho") { ajustes.caminho = i.value.trim().replace(/^["']|["']$/g, ""); salvarAjustes(); }
 });
 $("#ajustes").addEventListener("click", (e) => {
-  if (e.target.id === "a-exportar") baixar(`mendesflix-backup-${new Date().toLocaleDateString("sv")}.json`, exportar(), "application/json");
+  if (e.target.id === "a-exportar") baixar(`mendes-mtv-backup-${new Date().toLocaleDateString("sv")}.json`, exportar(), "application/json");
   if (e.target.id === "a-importar") {
     const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json";
-    i.onchange = async () => { try { importar(await i.files[0].text()); bib.montar(); bib.completar(); desenhar({ manter: true }); abrirAjustes(); aviso("Backup restaurado."); } catch (x) { console.warn(x); aviso("Esse arquivo não é um backup do Mendesflix."); } };
+    i.onchange = async () => { try { importar(await i.files[0].text()); bib.montar(); bib.completar(); desenhar({ manter: true }); abrirAjustes(); aviso("Backup restaurado."); } catch (x) { console.warn(x); aviso("Esse arquivo não é um backup do Mendes MTV."); } };
     i.click();
   }
 });
@@ -243,7 +256,7 @@ function corrigir(it) {
 }
 
 /* ---------- começo ---------- */
-try { await bib.carregar(); } catch (e) { console.warn(e); aviso("O navegador não deixou guardar dados. Saia da janela anônima para usar o Mendesflix."); }
+try { await bib.carregar(); } catch (e) { console.warn(e); aviso("O navegador não deixou guardar dados. Saia da janela anônima para usar o Mendes MTV."); }
 desenhar(); await faixa();
 if (B.pasta && (await bib.acesso(false).catch(() => "")) === "granted") atualizar(); else if (B.itens.length) bib.completar();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

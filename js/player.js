@@ -3,6 +3,7 @@ import { $, $$, esc, icone, relogio, aviso, baixar } from "./util.js";
 import { ajustes, salvarAjustes, progresso } from "./banco.js";
 import { decodificar, lerLegenda } from "./legendas.js";
 import { urlArquivo, caminhoLocal } from "./nomes.js";
+import { temVLC } from "./pasta.js";
 import * as bib from "./biblioteca.js";
 
 let a = null;      // sessão atual: { v, url, falas, ... }
@@ -25,7 +26,7 @@ export async function tocar(v, { doInicio = false } = {}) {
         <span class="p-relogio">0:00 / 0:00</span><i class="vao"></i>
         ${prox ? `<button data-p="prox" aria-label="Próximo: ${esc(prox.titulo)}" title="Próximo: ${esc(prox.sub)}">${icone("prox")}</button>` : ""}
         <button data-p="menu" aria-label="Legendas e velocidade" aria-expanded="false">${icone("legenda")}</button>
-        <button data-p="vlc" aria-label="Abrir no VLC" title="Abrir no VLC">${icone("fora")}</button>
+        ${temVLC() ? `<button data-p="vlc" aria-label="Abrir no VLC" title="Abrir no VLC">${icone("fora")}</button>` : ""}
         <button data-p="pip" aria-label="Janela flutuante">${icone("janela")}</button><button data-p="tela" aria-label="Tela cheia">${icone("tela")}</button>
       </div></div>
     <div class="p-menu" hidden></div><div class="p-painel" hidden></div>`;
@@ -52,7 +53,7 @@ export async function tocar(v, { doInicio = false } = {}) {
     tempoNaTela();
     if (Math.abs(video.currentTime - eu.salvo) > 5) { eu.salvo = video.currentTime; guardar(); }
     // o Chrome toca em silêncio quando não conhece o áudio (AC-3, DTS)
-    if (!eu.ouviu && !video.paused && video.currentTime - (eu.inicio ??= video.currentTime) > 3) { eu.ouviu = true; if (video.webkitAudioDecodedByteCount === 0) falhou("som"); }
+    if (!eu.ouviu && !video.paused && video.currentTime - (eu.inicio ??= video.currentTime) > 3) { eu.ouviu = true; if (navigator.userAgentData && video.webkitAudioDecodedByteCount === 0) falhou("som"); }
   }, sig);
   video.addEventListener("seeking", () => { if (!eu.ouviu) eu.inicio = undefined; }, sig);
   for (const ev of ["play", "pause"]) video.addEventListener(ev, () => { const b = $("[data-p=play]", p); if (b) b.innerHTML = icone(video.paused ? "play" : "pausa"); acordar(); if (video.paused) guardar(); }, sig);
@@ -95,7 +96,7 @@ function comando(c, b) {
   else if (c === "re") video.currentTime = Math.max(0, video.currentTime - 10);
   else if (c === "av") video.currentTime = Math.min(video.duration || 0, video.currentTime + 10);
   else if (c === "mudo") { video.muted = !video.muted; somNaTela(); }
-  else if (c === "tela") document.fullscreenElement ? document.exitFullscreen() : caixa().requestFullscreen().catch(() => {});
+  else if (c === "tela") document.fullscreenElement ? document.exitFullscreen() : caixa().requestFullscreen ? caixa().requestFullscreen().catch(() => {}) : video.webkitEnterFullscreen?.();
   else if (c === "pip") document.pictureInPictureElement ? document.exitPictureInPicture() : video.requestPictureInPicture?.().catch(() => aviso("Não foi possível abrir a janela flutuante."));
   else if (c === "menu") menu($(".p-menu", caixa()).hidden);
   else if (c === "vlc") { video.pause(); abrirNoVLC(v, video.currentTime); }
@@ -155,16 +156,17 @@ function menu(abrir) {
 function falhou(tipo) {
   if (!a) return;
   const p = $(".p-painel", caixa()), nome = a.v.arquivo.caminho.split("/").pop();
+  const vlc = temVLC() ? " No VLC ele abre normalmente." : " Neste aparelho, abra pelo aplicativo VLC.";
   const [t, x] = {
-    formato: ["O Chrome não toca este arquivo", "O formato do vídeo não é aceito pelo navegador. No VLC ele abre normalmente."],
-    imagem: ["O vídeo está sem imagem no Chrome", "O navegador não conhece este tipo de imagem (costuma ser H.265). No VLC ele abre normalmente."],
-    som: ["Este arquivo está sem som no Chrome", "O navegador não conhece este tipo de áudio (costuma ser AC-3 ou DTS). No VLC ele toca com som."],
+    formato: ["O navegador não toca este arquivo", "O formato do vídeo não é aceito aqui." + vlc],
+    imagem: ["O vídeo está sem imagem", "O navegador não conhece este tipo de imagem (costuma ser H.265)." + vlc],
+    som: ["Este arquivo está sem som", "O navegador não conhece este tipo de áudio (costuma ser AC-3 ou DTS)." + vlc],
     arquivo: ["Não encontrei o arquivo", "O HD pode estar desconectado, ou o arquivo mudou de lugar. Conecte o HD ou atualize a biblioteca nos ajustes."]
   }[tipo];
   if (tipo !== "arquivo") a.video.pause();
   p.hidden = false; $(".girando", caixa()).hidden = true;
   p.innerHTML = `<h2>${t}</h2><p>${x}</p><p class="arquivo">${esc(nome)}</p><div class="acoes">
-    ${tipo === "arquivo" ? "" : `<button class="botao forte" data-p="vlc">${icone("fora")}Abrir no VLC</button>`}
+    ${tipo === "arquivo" || !temVLC() ? "" : `<button class="botao forte" data-p="vlc">${icone("fora")}Abrir no VLC</button>`}
     ${tipo === "som" ? `<button class="botao" data-p="seguir">Continuar sem som</button>` : tipo === "arquivo" ? "" : `<button class="botao" data-p="visto">Marcar como visto</button>`}
     <button class="botao" data-p="sair">Voltar</button></div>`;
   $("button", p).focus();

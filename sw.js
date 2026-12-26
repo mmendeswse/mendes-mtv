@@ -1,13 +1,13 @@
 /* Deixa o site abrir sem internet e guarda as capas já vistas.
    Arquivos do site: rede primeiro (sempre a versão nova), cópia guardada se não houver rede.
-   Capas do TMDB: cópia guardada primeiro. Os caches têm o prefixo "mendesflix-" porque os outros
+   Capas do TMDB: cópia guardada primeiro. Os caches têm o prefixo "mendes-mtv-" porque os outros
    apps do mesmo endereço github.io dividem o mesmo espaço: nunca apague os que não são daqui. */
-const SITE = "mendesflix-site-v1", CAPAS = "mendesflix-capas";
-const ARQUIVOS = ["./", "css/estilo.css", "manifest.json", "favicon.svg", "assets/fonts/gabarito.woff2", "assets/icon-192.png",
+const SITE = "mendes-mtv-site-v1", CAPAS = "mendes-mtv-capas";
+const ARQUIVOS = ["./", "css/estilo.css", "manifest.json", "favicon.svg", "assets/fonts/gabarito.woff2", "assets/icon-192.png", "apple-touch-icon.png",
   ...["app", "util", "banco", "nomes", "legendas", "pasta", "tmdb", "biblioteca", "telas", "player"].map((x) => `js/${x}.js`)];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(SITE).then((c) => c.addAll(ARQUIVOS.map((a) => new Request(a, { cache: "no-cache" })))).then(() => self.skipWaiting())));
-self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("mendesflix-") && k !== SITE && k !== CAPAS).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("mendes-mtv-") && k !== SITE && k !== CAPAS).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 
 self.addEventListener("fetch", (e) => {
   const r = e.request, u = new URL(r.url);

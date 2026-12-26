@@ -2,6 +2,7 @@
 import { esc, icone, duracao, plural } from "./util.js";
 import { imagem } from "./tmdb.js";
 import { ajustes } from "./banco.js";
+import { suportado, aceitaPasta, temVLC } from "./pasta.js";
 import * as bib from "./biblioteca.js";
 import { endereco } from "./player.js";
 const { B } = bib;
@@ -97,7 +98,7 @@ export function titulo(it, temporada) {
     ${it.ficha?.elenco?.length ? `<section class="elenco"><h2>Elenco</h2><div class="trilho">${it.ficha.elenco.map((c) => `<figure>${c.foto ? foto(imagem(c.foto, "w185")) : `<span class="semfoto">${esc(c.nome[0] || "")}</span>`}<figcaption><b>${esc(c.nome)}</b><span>${esc(c.papel)}</span></figcaption></figure>`).join("")}</div></section>` : ""}
   </article>${rodape()}`;
 }
-const opcoesArquivo = (v) => `<button class="mini" data-acao="vlc" data-chave="${esc(v.chave)}">${icone("fora")}Abrir no VLC</button><button class="mini" data-acao="copiar" data-chave="${esc(v.chave)}">Copiar caminho</button>`;
+const opcoesArquivo = (v) => !temVLC() ? "" : `<button class="mini" data-acao="vlc" data-chave="${esc(v.chave)}">${icone("fora")}Abrir no VLC</button><button class="mini" data-acao="copiar" data-chave="${esc(v.chave)}">Copiar caminho</button>`;
 function linhaArquivo(v, varios) {
   return `<div class="linha">${varios ? `<a class="mini" href="${endereco(v)}">${icone("play")}${esc(v.sub || "Assistir")}</a>` : ""}<span class="arquivo">${esc(v.arquivo.caminho.split("/").join(" › "))}</span>${opcoesArquivo(v)}</div>`;
 }
@@ -109,11 +110,11 @@ function episodio(v) {
 }
 
 /* ---------- começo ---------- */
-export function boasVindas(suportado) {
+export function boasVindas() {
+  const guarda = suportado();
   return `<div class="bemvindo"><div><h1>Seu cinema fica no seu HD.</h1>
-    ${suportado ? `<p>Escolha a pasta onde estão os filmes e as séries. O Mendesflix monta a coleção com capas, sinopses e episódios, e toca os vídeos direto do computador.</p>
-    <div class="acoes"><button class="botao forte" data-acao="pasta">${icone("pasta")}Escolher a pasta</button>${ajustes.chave ? "" : `<button class="botao" data-acao="chave">Colocar a chave do TMDB</button>`}</div>
+    <p>Escolha a pasta onde estão os filmes e as séries. O Mendes MTV monta a coleção com capas, sinopses e episódios, e toca os vídeos direto do aparelho.</p>
+    <div class="acoes">${guarda || aceitaPasta() ? `<button class="botao forte" data-acao="pasta">${icone("pasta")}Escolher a pasta</button>` : ""}${guarda ? "" : `<button class="botao" data-acao="arquivos">Escolher arquivos</button>`}${ajustes.chave ? "" : `<button class="botao" data-acao="chave">Colocar a chave do TMDB</button>`}</div>
     ${ajustes.chave ? "" : `<p>A chave do TMDB é um código grátis que traz as capas e as sinopses. O botão acima mostra onde pegar e onde colar.</p>`}
-    <p class="nota-pe">Nenhum vídeo sai do seu computador. Só o nome de cada título vai para a busca do TMDB, e só se você colocar uma chave.</p>`
-    : `<p>Para ler a pasta dos seus filmes, abra este endereço no <strong>Chrome</strong> ou no <strong>Edge</strong>, num computador. Este navegador não permite que um site leia pastas.</p>`}</div></div>`;
+    <p class="nota-pe">Nenhum vídeo sai do seu aparelho. Só o nome de cada título vai para a busca do TMDB, e só se você colocar uma chave.${guarda ? "" : " Neste navegador, você aponta a pasta de novo a cada vez que abrir; a coleção e o progresso ficam guardados."}</p></div></div>`;
 }
