@@ -97,6 +97,7 @@ select option { background: #1b1b21; }
 .semcapa { position: absolute; inset: 0; display: grid; align-content: end; padding: 14px; font-weight: 700; font-size: 19px; line-height: 1.15; overflow-wrap: anywhere; background: linear-gradient(160deg, hsl(var(--h) 42% 34%), hsl(var(--h) 45% 13%)); }
 .nome { display: block; margin-top: 10px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .info { display: block; color: var(--suave); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fileira .cartao:not(.largo) :is(.nome, .info) { display: none; } .fileira .cartao:not(.largo) .capa { border-radius: 14px; }
 .cartao.largo { flex-basis: clamp(230px, 23vw, 320px); }
 .largo .capa { aspect-ratio: 16/9; border-radius: 14px; } button.cartao { text-align: left; }
 .largo .capa > img + .nomao { position: absolute; inset: auto 0 0; padding: 40px 14px 16px; font-size: 19px; line-height: 1.1; letter-spacing: 0; text-shadow: 0 2px 8px #000; background: linear-gradient(transparent, rgb(0 0 0 / .72)); }
@@ -108,9 +109,9 @@ a:hover > .tocar, a:hover .tocar { background: var(--vermelho); border-color: tr
 .visto { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--vermelho); color: #fff; font-size: 13px; }
 .barra { position: absolute; inset: auto 9px 9px; height: 4px; border-radius: 9px; background: rgb(255 255 255 / .32); overflow: hidden; }
 .barra i { display: block; height: 100%; background: var(--luz); }
-.seta { position: absolute; top: 60px; bottom: 76px; width: 50px; margin: auto; height: 50px; border-radius: 50%; display: grid; place-items: center; background: var(--vidro); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--linha); opacity: 0; transition: opacity .2s; }
+.seta { position: absolute; top: 60px; bottom: 26px; width: 50px; margin: auto; height: 50px; border-radius: 50%; display: grid; place-items: center; background: var(--vidro); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--linha); opacity: 0; transition: opacity .2s; }
 .seta.esq { left: 12px; } .seta.dir { right: 12px; }
-.fileira:hover .seta { opacity: 1; }
+.fileira:hover .seta { opacity: 1; } [data-fila=continuar] .seta { bottom: 76px; }
 .seta:hover { background: #fff; color: #111; }
 @media (hover: none) { .seta { display: none; } }
 
