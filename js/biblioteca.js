@@ -47,7 +47,7 @@ const nomeBrasileiro = (f, titulos) => !!f?.pt.titulo && titulos.some((n) => nor
 function linguaDe(it) {
   const f = it.ficha, T = ajustes.titulos; if (T !== "en" || !f?.pt.titulo) return T;
   const pt = f.idioma ? f.idioma === "pt" : f.original === f.pt.titulo && f.original !== f.en.titulo;
-  return pt || (f.idioma && f.idioma !== "en" && nomeBrasileiro(f, it.arquivos.map((a) => a.titulo))) ? "pt" : T;
+  return pt || ehConhecido(f) || (f.idioma && f.idioma !== "en" && nomeBrasileiro(f, it.arquivos.map((a) => a.titulo))) ? "pt" : T;
 }
 function vestir(it) {
   const f = it.ficha, T = it.lingua = linguaDe(it), v = [...it.chaves].map((k) => visuais[k]).find(Boolean) || {}, t = f?.[T === "pt" ? "pt" : "en"] || VAZIA, o = f?.[T === "pt" ? "en" : "pt"] || VAZIA;
@@ -132,9 +132,12 @@ export async function atualizar({ nova = false } = {}) {
 /* ---------- fichas do TMDB ---------- */
 const DIA = 864e5, BUSCA = 2;                        // BUSCA muda quando a procura melhora: o que não foi achado é procurado de novo
 let repetir = null;
-/** O título certo, quando a pessoa corrigiu ou o nome do arquivo tem {tmdb-603}. */
+/** Seriados com nome brasileiro que a busca do TMDB confunde com outros. */
+const CONHECIDOS = { chaves: "serie:47", "chaves do 8": "serie:47", "chaves do oito": "serie:47", "el chavo del ocho": "serie:47", chapolin: "serie:13023", "chapolin colorado": "serie:13023", "el chapulin colorado": "serie:13023" };
+const ehConhecido = (f) => Object.values(CONHECIDOS).includes(`${f.tipo}:${f.id}`);
+/** O título certo, quando a pessoa corrigiu, o nome do arquivo tem {tmdb-603} ou é um dos conhecidos. */
 function certoDe(k, info) {
-  const c = correcoes[k] || info.tmdb; if (!c) return null;
+  const c = correcoes[k] || info.tmdb || CONHECIDOS[normalizar(info.titulo)]; if (!c) return null;
   const [, tipo, id] = /^(?:(filme|serie):)?(\d+)$/.exec(c) || [];
   return id ? { id: +id, tipo: tipo || info.tipo } : null;
 }
