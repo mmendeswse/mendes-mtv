@@ -4,7 +4,7 @@
    "quadro/…" são as fotos tiradas dos próprios vídeos (js/quadros.js); esse endereço não existe na internet. */
 importScripts("js/guarda.js");
 const ARQUIVOS = ["./", "css/estilo.css", "manifest.json", "favicon.svg", "assets/fonts/gabarito.woff2", "assets/icon-192.png", "apple-touch-icon.png", "dados/personagens.json",
-  ...["app", "util", "banco", "nomes", "legendas", "pasta", "tmdb", "biblioteca", "telas", "player", "perfis", "guarda", "imagens", "quadros"].map((x) => `js/${x}.js`)];
+  ...["app", "util", "banco", "nomes", "legendas", "pasta", "tmdb", "biblioteca", "telas", "player", "perfis", "guarda", "imagens", "quadros", "mudar"].map((x) => `js/${x}.js`)];
 const caminho = (a) => new URL(a, self.registration.scope).pathname, INICIO = () => caminho("./");
 
 async function guardarSite(soFalta) {

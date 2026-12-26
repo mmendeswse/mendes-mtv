@@ -104,8 +104,8 @@ function montarEpisodios(it) {
 export const nomeTemporada = (n) => (n === 0 ? "Especiais" : "Temporada " + n);
 
 /* ---------- pasta ---------- */
-export async function trocarPasta(soltos) {
-  const h = await pasta.escolher(soltos);
+export const trocarPasta = async (soltos) => usarPasta(await pasta.escolher(soltos));
+export async function usarPasta(h) {
   const antes = { pasta: B.pasta, nome: B.nome };
   B.pasta = h; B.nome = h.name;
   try { await atualizar({ nova: true }); } catch (e) { Object.assign(B, antes); throw e; }

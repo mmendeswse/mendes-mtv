@@ -95,6 +95,17 @@ e DTS fica mudo, e H.265 depende da placa de vídeo. Nesses casos o site avisa e
 [VLC](https://www.videolan.org/vlc/) abre do ponto em que você parou; em séries, com os episódios seguintes.
 Legendas e áudios embutidos no MKV só podem ser trocados no VLC.
 
+### O programa no HD, e os vídeos no computador
+
+No programa, em Ajustes, "HD e computador":
+
+- **Colocar o programa no HD** cria a pasta `MENDES MTV` ao lado da pasta dos vídeos. Dali ele abre em qualquer Windows,
+  sem instalar, e guarda tudo na própria pasta (`dados`), inclusive a chave do TMDB. Se o HD mudar de letra, ele acha os vídeos sozinho.
+- **Copiar tudo para este computador** copia vídeos, legendas e capas para a pasta que você escolher, com perfis e onde parou,
+  e passa a ler de lá. Nada é apagado do HD. Se parar no meio, continua com o que falta.
+
+O VLC usado é o do computador. Sem ele, serve um VLC portátil numa pasta `VLC` dentro de `MENDES MTV`.
+
 ## Privacidade
 
 - Os vídeos nunca saem do aparelho. O site só pede permissão de leitura.
@@ -119,6 +130,7 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/perfis.js` | Perfis e editor de avatar (`dados/personagens.json` é a galeria, a mesma do app de finanças) |
 | `js/banco.js` | O que fica guardado no navegador, e o backup |
 | `js/imagens.js`, `js/guarda.js` | Baixam e guardam as imagens e as cópias do site |
+| `js/mudar.js` | No programa: levar para o HD e copiar para o computador (com `computador/mudanca.cjs`) |
 | `js/quadros.js` | Tira a foto dos vídeos que não têm imagem no TMDB |
 | `sw.js` | Entrega as cópias guardadas e abre o site sem internet |
 
