@@ -268,7 +268,6 @@ summary { cursor: pointer; color: var(--texto); font-weight: 500; }
 #editar footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 0 20px; background: #15151b; border-top: 1px solid var(--linha); } #editar footer p { flex: 1 1 100%; }
 @media (max-width: 860px) { #menu a { padding: 8px 9px; } .quem-sou { grid-template-columns: 84px minmax(0, 1fr); } }
 
-.converte { display: flex; align-items: center; gap: 14px; } .converte progress { flex: 1; height: 14px; accent-color: #ffb52e; } .converte b { min-width: 4ch; text-align: right; }
 .parte { position: absolute; top: 8px; left: 8px; padding: 3px 9px; border-radius: 99px; background: rgb(0 0 0 / .72); color: #fff; font-size: 13px; font-weight: 600; }
 .colecao header { display: flex; align-items: baseline; gap: 14px; } .colecao h2 { font-size: 22px; } .colecao .trilho { margin: 0 calc(-1 * var(--lado)); list-style: none; }
 .colecao li { flex: 0 0 150px; } .colecao .cartao { width: 100%; display: block; } .colecao .falta .capa { opacity: .4; } .colecao .falta .nome { color: var(--suave); }

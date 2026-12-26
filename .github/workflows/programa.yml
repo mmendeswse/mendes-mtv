@@ -2,7 +2,7 @@
 name: Programa para Windows
 on:
   pull_request:
-    paths: ["computador/**", "js/**", "css/**", "index.html", "sw.js", "programa/**", ".github/workflows/programa.yml"]
+    paths: ["computador/**", "js/**", "css/**", "index.html", "sw.js", ".github/workflows/programa.yml"]
   push:
     branches: [main]
 permissions:
@@ -30,14 +30,6 @@ jobs:
           $exe = Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/MENDES MTV.exe'
           if (-not (Test-Path $exe)) { throw 'não instalou' }
           node computador/testar.mjs "$exe"
-      - name: Conversor de som no PowerShell do Windows
-        shell: cmd
-        run: |
-          mkdir "%RUNNER_TEMP%\Filmes e Séries"
-          set MTV_SEM_PERGUNTA=1
-          echo.| programa\converter-som.cmd "%RUNNER_TEMP%\Filmes e Séries" > saida.txt 2>&1
-          type saida.txt
-          findstr /C:"Nada para converter" saida.txt
       - uses: actions/upload-artifact@v4
         with: { name: MENDES-MTV-Instalador, path: computador/dist/MENDES-MTV-Instalador.exe, if-no-files-found: error }
       - name: Publica a versão nova

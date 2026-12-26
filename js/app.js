@@ -7,7 +7,6 @@ import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as perfis from "./perfis.js";
 import { I, guardarTudo, aoMudar } from "./imagens.js";
-import { C, aoConverter, guardarFerramenta, podeConverter } from "./conversor.js";
 import { Q, tirarQuadros, carregarQuadros, aoTirar } from "./quadros.js";
 const { B } = bib, tela = $("#tela");
 const filtros = {};
@@ -174,17 +173,11 @@ function redesenharSePuder(ja) {
 bib.eventos.addEventListener("ficha", () => { if (Date.now() - ultimo >= 2500) { bib.montar(); redesenharSePuder(); } });
 bib.eventos.addEventListener("parou", (e) => { if (e.detail === "rede") aviso("Sem conexão com o TMDB. As fichas que faltam serão buscadas na próxima visita."); faixa(); });
 function trabalho() {
-  const p = B.buscando, i = $("#trabalho"); i.hidden = !C.atual && !p && !B.varrendo && !(I.baixando && I.tem < I.total) && !(Q.tirando && Q.total);
-  i.textContent = C.atual ? `Convertendo o som: ${Math.floor(C.fracao * 100)}%${C.fila.length ? ` (mais ${C.fila.length} na fila)` : ""}` : p ? `Buscando fichas: ${p.feito} de ${p.total}` : B.varrendo ? "Lendo a pasta…" : I.baixando && I.tem < I.total ? `Guardando imagens: ${I.tem} de ${I.total}` : `Tirando fotos dos vídeos: ${Q.feito} de ${Q.total}`;
+  const p = B.buscando, i = $("#trabalho"); i.hidden = !p && !B.varrendo && !(I.baixando && I.tem < I.total) && !(Q.tirando && Q.total);
+  i.textContent = p ? `Buscando fichas: ${p.feito} de ${p.total}` : B.varrendo ? "Lendo a pasta…" : I.baixando && I.tem < I.total ? `Guardando imagens: ${I.tem} de ${I.total}` : `Tirando fotos dos vídeos: ${Q.feito} de ${Q.total}`;
 }
 /* Depois das fichas, guarda todas as imagens: da próxima vez o site abre igual, mesmo sem internet. */
-bib.eventos.addEventListener("completo", (e) => { guardarTudo(B.itens).then(() => { if (!I.parou) guardarFerramenta(); }); tirarQuadros(e.detail); });
-aoConverter((fim) => {
-  andou(); player.andamento(); if (!fim) return;
-  const aqui = player.tocandoAgora()?.chave === fim.v.chave;
-  if (fim.pronto) { aviso(`Som convertido: ${fim.v.item.titulo}${fim.v.sub ? " · " + fim.v.sub : ""}.`); if (aqui) desenhar(); }
-  else { if (fim.erro) aviso(fim.erro, 7000); if (aqui) player.somFalhou(); }
-});
+bib.eventos.addEventListener("completo", (e) => { guardarTudo(B.itens); tirarQuadros(e.detail); });
 let relogio = 0;
 const andou = () => { relogio ||= setTimeout(() => { relogio = 0; trabalho(); if ($("#ajustes").open) estadoAjustes(); }, 200); };
 aoMudar(andou);
@@ -227,11 +220,10 @@ function abrirAjustes(foco) {
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
       ${pasta.pc ? `<p class="ajuda">AVI, DVD, ISO e som AC-3 ou DTS abrem sozinhos no <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a>, que precisa estar instalado.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
-    ${!pasta.pc && (podeConverter() || pasta.temVLC()) ? `<section><h3>Vídeos sem som</h3><p>O navegador não toca som AC-3 nem DTS. Ao abrir um vídeo assim, o site cria sozinho uma cópia com som ao lado do original, sem mexer na imagem, e começa a tocar quando ela fica pronta. Na primeira vez, o Chrome pede permissão para gravar na pasta.</p><div class="acoes"><a class="botao" href="programa/converter-som.cmd" download="converter-som.cmd">Baixar o conversor para Windows</a></div><p class="ajuda">O programa faz o mesmo com a pasta inteira de uma vez: baixe, dê dois cliques e escolha a pasta. O Windows pode avisar que o arquivo veio da internet; escolha “Mais informações” e “Executar assim mesmo”. Depois, aperte “Procurar novidades”.</p></section>` : ""}
     <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Se ele não tiver a imagem, o site tira uma foto do próprio vídeo. Depois disso, capas, fotos, sinopses e o ponto em que cada perfil parou ficam neste aparelho.</p></section>
     ${instalacao()}
     <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda todos os perfis, com progresso, lista e idiomas, e as correções. A chave do TMDB não vai no arquivo.</p></section>
-    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho. O site só lê a pasta; ele grava apenas a cópia dos vídeos sem som, com a sua permissão, e nunca altera nem apaga um vídeo seu. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB. Se você procurar um personagem para o avatar, o que digitar vai para o AniList.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. MENDES MTV ${VERSAO}.</p></section></div>`;
+    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho. O site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB. Se você procurar um personagem para o avatar, o que digitar vai para o AniList.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. MENDES MTV ${VERSAO}.</p></section></div>`;
   estadoAjustes(); if (!d.open) d.showModal();
   if (foco === "chave") { $("#a-chave").focus(); $("#a-chave").closest("section").scrollIntoView({ block: "center" }); }
 }

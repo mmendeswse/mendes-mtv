@@ -95,24 +95,9 @@ e DTS fica mudo, e H.265 depende da placa de vídeo. Nesses casos o site avisa e
 [VLC](https://www.videolan.org/vlc/) abre do ponto em que você parou; em séries, com os episódios seguintes.
 Legendas e áudios embutidos no MKV só podem ser trocados no VLC.
 
-## Vídeos sem som
-
-O navegador não toca som AC-3 nem DTS. Há dois jeitos de resolver no computador; os dois criam uma cópia
-`Nome [AAC].mkv` (ou `.mp4`) ao lado do original, com a mesma imagem e o som em AAC estéreo. O site passa a usar a cópia, e
-o original continua no HD. Cada cópia ocupa quase o mesmo espaço do original.
-
-- **Um vídeo por vez, no site:** é só abrir o vídeo. O site converte sozinho e começa a tocar quando a cópia fica pronta.
-  Na primeira vez, o Chrome pede permissão para gravar na pasta; com **Permitir em todas as visitas**, não pergunta mais.
-  Deixe a aba aberta até terminar.
-- **A pasta inteira, no Windows:** baixe o [`converter-som.cmd`](https://mmendeswse.github.io/mendes-mtv/programa/converter-som.cmd),
-  dê dois cliques e escolha a pasta. Na primeira vez ele baixa o FFmpeg. Se fechar no meio, abra de novo: ele continua de
-  onde parou. No fim, aperte **Procurar novidades** nos ajustes do site.
-
-No iPad, converta antes no computador.
-
 ## Privacidade
 
-- Os vídeos nunca saem do aparelho. O site só lê a pasta; pede para gravar apenas para criar a cópia com som, e nunca altera um vídeo seu.
+- Os vídeos nunca saem do aparelho. O site só pede permissão de leitura.
 - Para achar capas e sinopses, o **nome e o ano** de cada título vão para a busca do TMDB. Sem chave, nada é enviado.
 - A chave, o progresso e a lista ficam no navegador. A chave não entra no backup nem neste repositório.
 - Os personagens do avatar vêm do AniList. O que você digitar na busca de personagens vai para lá.
@@ -135,8 +120,6 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/banco.js` | O que fica guardado no navegador, e o backup |
 | `js/imagens.js`, `js/guarda.js` | Baixam e guardam as imagens e as cópias do site |
 | `js/quadros.js` | Tira a foto dos vídeos que não têm imagem no TMDB |
-| `js/conversor.js`, `conversor/` | Converte o som no navegador, com o FFmpeg (licença em `conversor/LEIA.md`) |
-| `programa/converter-som.cmd` | O mesmo para a pasta inteira, no Windows |
 | `sw.js` | Entrega as cópias guardadas e abre o site sem internet |
 
 Testes: `node --test testes/*.test.mjs`. Ao criar um arquivo novo, inclua na lista do `sw.js`.

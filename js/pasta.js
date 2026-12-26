@@ -1,5 +1,4 @@
-/* O único lugar que fala com o disco. Leitura; só pede para gravar quando um vídeo está sem som (js/conversor.js), e só cria arquivo novo.
-   A futura versão de computador troca este arquivo por outro com as mesmas funções. */
+/* O único lugar que fala com o disco. Só leitura: o site nunca pede permissão para gravar. O programa de computador entra por aqui também (pc). */
 import { EH_VIDEO, EH_LEGENDA, pastaIgnorada, arquivoIgnorado, juntarDVD } from "./nomes.js";
 
 /** O programa de computador (pasta computador/) lê o HD por aqui; no navegador é undefined. */
@@ -85,16 +84,4 @@ export async function abrir(raiz, caminho) {
   let d = raiz;
   for (const p of partes) d = await d.getDirectoryHandle(p);
   return (await d.getFileHandle(nome)).getFile();
-}
-
-/** Para o conversor de som. Precisa vir de um clique. */
-export const podeGravarJa = async (raiz) => (await raiz.queryPermission({ mode: "readwrite" })) === "granted";
-export const permissaoDeGravar = async (raiz) => (await raiz.queryPermission({ mode: "readwrite" })) === "granted" || (await raiz.requestPermission({ mode: "readwrite" })) === "granted";
-/** Cria um arquivo novo; nunca passa por cima de um que já tenha conteúdo. */
-export async function criar(raiz, caminho) {
-  const partes = caminho.split("/"), nome = partes.pop(); let d = raiz;
-  for (const p of partes) d = await d.getDirectoryHandle(p);
-  const h = await d.getFileHandle(nome, { create: true });
-  if ((await h.getFile()).size) throw Object.assign(new Error("Existe"), { name: "Existe" });
-  return { arquivo: h, apagar: async () => { if (!(await h.getFile()).size) await d.removeEntry(nome); } };
 }
