@@ -86,11 +86,13 @@ async function ver(t, quem) {
   const parou = new Set(h).size === 1, s = Math.round((Date.now() - t0) / 1000), n2 = await numeros(); placar.push(`${quem}${t}:${parou ? "PARADA" : "anda"}(${s}s ${n?.imagens}>${n2?.imagens}i ${x.toFixed(1)}s)`);
   if (parou) { foto(`parada-${quem}-${t}`); console.log(`REGISTRO ${quem}${t}\n` + sh("logcat -d -v time").split("\n").filter((x) => /VLC|libvlc|Surface|BufferQueue|BLAST|MTV|wm_|WindowManager|Choreo|gralloc|HWUI/.test(x) && !/Buffering|too late|CapabilitiesForType|control type/.test(x) && !/looking for|no .* modules|removing module|probing|trying/.test(x)).slice(0, 260).map((x) => "LOG " + x.slice(6, 210)).join("\n")); console.log(sh("dumpsys SurfaceFlinger --list | grep -i -E 'mendes|Surface'")); }
 }
-for (const antigo of [0, 0, 1, 0, 0, 1, 0, 0, 1, 0]) { const q = antigo ? "A" : "N"; try {
+const { spawn } = await import("node:child_process"); console.log("núcleos", sh("nproc").trim());
+const carga = Array.from({ length: 5 }, () => spawn("adb", ["shell", "while :; do :; done"], { stdio: "ignore" }));
+for (const antigo of [1, 0, 1, 0, 1, 0, 1, 0]) { const q = antigo ? "A" : "N"; try {
   await rodar(`() => { location.hash = "#/"; }`); await dormir(2000); await rodar(`async () => { Nativo.mandar(0, "antigo", ${antigo}); const b = await import("/js/banco.js"); for (const k in b.progresso) delete b.progresso[k]; }`); await dormir(300);
-  await ver("Up", q); await rodar(`() => { ${el}.usarLegenda(3); }`); await dormir(1500); await rodar(`() => { ${el}.pause(); }`); await dormir(1200); sh("input keyevent BACK"); await dormir(800);
-  for (const t of ["Heat", "Disco", "Imagem", "Dark", "Disco", "Heat", "Imagem"]) { await ver(t, q); if (t === "Disco") { await rodar(`() => { const e = ${el}; if (e) e.currentTime = 25; }`); await dormir(3000); } }
+  for (const t of ["Heat", "Disco", "Imagem", "Disco", "Dark", "Imagem"]) await ver(t, q);
   } catch (e) { placar.push("ERRO " + String(e.message).slice(0, 200)); if (ws.readyState > 1) await ligar(false); }
   console.log("DIAG " + placar.splice(0).join(" "));
 }
+for (const x of carga) x.kill();
 process.exit(1);
