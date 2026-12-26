@@ -58,6 +58,8 @@ function logoDe(f, T, exato, titulo) {
   if (exato) { const x = ["pt", "en", orig].filter(igual).map((y) => l.find((z) => z.l === y)).find(Boolean) || (igual("pt") || igual("en") || igual(orig) ? l.find((z) => !z.l) : null); return x?.c || ""; }
   return (ordem.map((x) => l.find((y) => y.l === x)).find(Boolean) || l[0])?.c || "";
 }
+/** Títulos cuja imagem de fundo no TMDB é ruim: a arte que entra nos quadros deitados. Ela já traz o nome escrito. pe: é um pôster. */
+const QUADROS = { "serie:45816": { c: "/kaSI0nm8iPwx17DGVhFoLOLIIHN.jpg" }, "serie:12161": { c: "/AgiEHkS9rJHiQmkfpdLpfEmW9b2.jpg", pe: true } };     // Da Cor do Pecado; Casseta & Planeta, Urgente!
 function vestir(it) {
   const f = it.ficha, T = it.lingua = linguaDe(it), v = [...it.chaves].map((k) => visuais[k]).find(Boolean) || {}, t = f?.[T === "pt" ? "pt" : "en"] || VAZIA, o = f?.[T === "pt" ? "en" : "pt"] || VAZIA;
   const s = f?.[ajustes.sinopses] || VAZIA, s2 = f?.[ajustes.sinopses === "pt" ? "en" : "pt"] || VAZIA;
@@ -68,8 +70,9 @@ function vestir(it) {
   it.sinopse = s.sinopse || s2.sinopse; it.sinopseReserva = !s.sinopse && !!s2.sinopse; it.slogan = s.slogan;
   it.poster = v.poster || it.automatico.poster;
   const automatico = logoDe(f, T, T !== ajustes.titulos || !!v.titulo, it.titulo);
-  it.automatico.logo = automatico; it.logo = v.logo === "nenhum" ? "" : v.logo || automatico; it.fundo = f?.fundo || ""; it.estudio = f?.estudio || "";
+  it.automatico.logo = automatico; it.logo = v.logo === "nenhum" ? "" : v.logo || automatico; it.fundo = f?.fundo || ""; it.estudio = f?.estudio || ""; it.quadro = QUADROS[`${f?.tipo || it.tipo}:${f?.id}`] || null;
   it.ano = f?.ano || it.info.ano; it.nota = f?.nota || 0; it.minutos = f?.minutos || 0; it.generos = f?.generos || []; it.classificacao = f?.classificacao || "";
+  it.automatico.anime = it.generos.includes("Animação"); it.anime = v.anime ?? it.automatico.anime;       // animes e desenhos ficam só em Anime
   it.colecao = it.tipo === "filme" ? sequencia(f) : null;
   if (it.tipo === "serie") montarEpisodios(it); else montarFilme(it);
   return it;
@@ -225,10 +228,12 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
   if (faltaIdioma(f, g.info)) f = { ...f, idioma: await tmdb.idiomaDe(f.tipo || g.info.tipo, f.id) };
   B.fichas.set(k, f); await banco.gravarFicha(k, f);
 }
-/** Guarda o nome e a capa escolhidos; vazio volta ao automático. */
-export function mudarVisual(it, { titulo, poster, logo }) {
-  const x = {}; if (titulo && titulo !== it.automatico.titulo) x.titulo = titulo; if (poster && poster !== it.automatico.poster) x.poster = poster; if (logo) x.logo = logo;
-  for (const k of it.chaves) if (x.titulo || x.poster || x.logo) visuais[k] = x; else delete visuais[k];
+/** Animes e desenhos de um lado, filmes e séries do outro. */
+export const daSecao = (s) => B.itens.filter((i) => (s === "anime" ? i.anime : !i.anime && i.tipo === s));
+/** Guarda o nome, a capa, o logo e a seção escolhidos; vazio volta ao automático. */
+export function mudarVisual(it, { titulo, poster, logo, anime }) {
+  const x = {}; if (titulo && titulo !== it.automatico.titulo) x.titulo = titulo; if (poster && poster !== it.automatico.poster) x.poster = poster; if (logo) x.logo = logo; if (typeof anime === "boolean" && anime !== it.automatico.anime) x.anime = anime;
+  for (const k of it.chaves) if (Object.keys(x).length) visuais[k] = x; else delete visuais[k];
   const ok = banco.salvarVisuais(), k = [...it.chaves][0]; montar(); avisar("mudou"); avisar("completo", {});
   return ok === false ? null : B.itens.find((i) => i.chaves.has(k));
 }

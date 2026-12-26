@@ -31,9 +31,10 @@ function desenhar({ manter = false } = {}) {
   let html, nome = "";
   const f = { ...filtros[r], rota: r };
   if (!B.itens.length) html = B.varrendo ? `<div class="bemvindo"><div><h1>Lendo a pasta…</h1><p id="andamento">Procurando vídeos em “${esc(B.nome)}”.</p></div></div>` : telas.boasVindas();
-  else if (r === "filmes") html = telas.grade(nome = "Filmes", B.itens.filter((i) => i.tipo === "filme"), f);
-  else if (r === "series") html = telas.grade(nome = "Séries", B.itens.filter((i) => i.tipo === "serie"), f);
-  else if (r === "lista") html = telas.grade(nome = "Minha lista", bib.minhaLista(), { ordem: "nome", vazio: "Sua lista está vazia. Abra um título e aperte “Minha lista” para guardar aqui." });
+  else if (r === "filmes") html = telas.grade(nome = "Filmes", bib.daSecao("filme"), f);
+  else if (r === "series") html = telas.grade(nome = "Séries", bib.daSecao("serie"), f);
+  else if (r === "anime") html = telas.grade(nome = "Anime", bib.daSecao("anime"), { ...f, vazio: "Nenhum anime ou desenho por aqui. Para trazer um título, abra a página dele e use “Corrigir título”." });
+  else if (r === "lista") html = telas.grade(nome = "Minha Lista", bib.minhaLista(), { ordem: "nome", vazio: "Sua lista está vazia. Abra um título e aperte “Minha Lista” para guardar aqui." });
   else if (r === "busca") html = busca(p || ""), nome = "Busca";
   else if (r === "titulo") { const it = achar(p); if (it) { html = telas.titulo(it, temporada); nome = it.titulo; } else html = `<div class="pagina"><p class="vazio">Este título não está mais na pasta.</p><a class="botao" href="#/">Ir para o início</a></div>`; }
   else html = telas.inicio();
@@ -274,17 +275,18 @@ $$("dialog:not(#quem)").forEach((d) => d.addEventListener("click", (e) => { if (
 
 /* ---------- corrigir título ---------- */
 function corrigir(it) {
-  const f = it.ficha, d = $("#corrigir"), v = { titulo: it.titulo, poster: it.poster, logo: it.visual.logo || "" };
+  const f = it.ficha, d = $("#corrigir"), v = { titulo: it.titulo, poster: it.poster, logo: it.visual.logo || "", anime: it.anime };
   const nomes = f ? [["Português", f.pt.titulo, f.pt.poster], ["Inglês", f.en.titulo, f.en.poster], ["Original", f.original, ""]].filter((x, i, l) => x[1] && l.findIndex((y) => y[1] === x[1]) === i) : [];
   d.innerHTML = `<header><h2>Corrigir título</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo">
     <form id="c-visual"><h3><label for="c-nome">Nome, capa e logo</label></h3><input id="c-nome" maxlength="120" autocomplete="off" value="${esc(it.titulo)}" placeholder="${esc(it.automatico.titulo)}">
       ${nomes.length ? `<div class="c-nomes">${nomes.map(([l, t, p]) => `<button type="button" class="botao" data-nome="${esc(t)}" data-poster="${esc(p)}"><small>${l}</small>${esc(t)}</button>`).join("")}</div>` : ""}
       ${f ? '<div class="c-capas" role="group" aria-label="Capas"></div><p class="ajuda" id="c-aviso" role="status"></p>' : ""}
       <h3>Logo</h3><p class="ajuda">Aparece no lugar do nome, na página do título.</p><div class="c-logos" role="group" aria-label="Logos"></div>
-      <div class="acoes"><button class="botao forte">Salvar</button>${it.visual.titulo || it.visual.poster || it.visual.logo ? '<button type="button" class="botao" data-auto>Voltar ao automático</button>' : ""}</div></form>
+      <h3>Mostrar em</h3><div class="c-nomes c-secao" role="group" aria-label="Mostrar em"><button type="button" class="botao" data-secao="">${it.tipo === "serie" ? "Séries" : "Filmes"}</button><button type="button" class="botao" data-secao="1">Anime</button></div>
+      <div class="acoes"><button class="botao forte">Salvar</button>${it.visual.titulo || it.visual.poster || it.visual.logo || "anime" in it.visual ? '<button type="button" class="botao" data-auto>Voltar ao automático</button>' : ""}</div></form>
     <section><h3>Não é este título?</h3>${ajustes.chave ? `<form id="c-busca"><input type="search" value="${esc(it.info.titulo)}" aria-label="Nome no TMDB"><button class="botao">Procurar</button></form><div class="achados" role="status"></div>` : '<p>Para procurar outro, coloque sua chave do TMDB nos ajustes.</p>'}</section></div>`;
   const nome = $("#c-nome", d), marcar = () => {
-    $$("[data-capa]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.capa === v.poster)); $$("[data-nome]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.nome === v.titulo));
+    $$("[data-capa]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.capa === v.poster)); $$("[data-nome]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.nome === v.titulo)); $$("[data-secao]", d).forEach((b) => b.setAttribute("aria-pressed", !!b.dataset.secao === v.anime));
   };
   let todas = [], meu = v.logo.startsWith("data:") ? v.logo : "";
   const logos = () => {
@@ -299,20 +301,21 @@ function corrigir(it) {
   };
   const salvar = (x) => {
     const n = bib.mudarVisual(it, x); if (!n) return aviso("Não há espaço no navegador para guardar.");
-    d.close(); desenhar({ manter: true }); aviso(x.titulo ? "Guardado." : "Nome, capa e logo automáticos de novo.");
+    d.close(); desenhar({ manter: true }); aviso(x.titulo ? "Guardado." : "Tudo automático de novo.");
   };
   nome.oninput = () => { v.titulo = nome.value.trim(); marcar(); };
   $("#c-visual", d).onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.logo) { v.logo = b.dataset.logo === it.automatico.logo ? "" : b.dataset.logo; return logos(); }
     if ("meu" in b.dataset) return logoDoComputador().then((x) => { if (x) { meu = v.logo = x; logos(); } }, () => aviso("Não consegui ler essa imagem."));
+    if ("secao" in b.dataset) { v.anime = !!b.dataset.secao; return marcar(); }
     if (b.dataset.capa) v.poster = b.dataset.capa;
     else if (b.dataset.nome) { nome.value = v.titulo = b.dataset.nome; if (b.dataset.poster) v.poster = b.dataset.poster; }
     else if ("auto" in b.dataset) return salvar({});
     marcar();
   };
   $("#c-visual", d).onsubmit = (e) => { e.preventDefault(); salvar({ ...v, titulo: v.titulo || it.automatico.titulo }); };
-  capas([]);
+  capas([]); marcar();
   if (f && ajustes.chave) { $("#c-aviso", d).textContent = "Buscando mais capas…"; tmdb.capas(it.tipo, f.id, f.idioma).then((l) => { if (!$("#c-visual", d)?.contains(nome)) return; capas(l); $("#c-aviso", d).textContent = ""; }).catch(() => { if (nome.isConnected) $("#c-aviso", d).textContent = "Mais capas aparecem quando houver internet."; }); }
   if (ajustes.chave) procurarTitulo(it, d);
   d.showModal();
