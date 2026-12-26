@@ -22,7 +22,8 @@ jobs:
         working-directory: computador
       - name: Confere o FFmpeg baixado
         shell: bash
-        run: sha256sum computador/node_modules/ffmpeg-static/ffmpeg.exe && ls computador/node_modules/ffmpeg-static
+        run: |
+          echo "04e1307997530f9cf2fe35cba2ca7e8875ca91da02f89d6c7243df819c94ad00 *computador/node_modules/ffmpeg-static/ffmpeg.exe" | sha256sum -c -
       - run: npm run instalador
         working-directory: computador
       - name: Instala e abre de verdade

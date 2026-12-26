@@ -25,14 +25,13 @@ em MP4, porque o Safari não toca MKV nem AVI.
 
 ### Programa para Windows
 
-É o mesmo site numa janela própria, que lê o HD direto e abre no VLC o que o navegador não toca (AVI, DVD, ISO, som AC-3 e
-DTS). O ponto em que você para no VLC também fica guardado.
+É o mesmo site numa janela própria, que lê o HD direto e toca também o que o navegador não toca (AVI, DVD, ISO, H.265,
+som AC-3 e DTS). Não precisa do VLC.
 
-1. Instale o [VLC](https://www.videolan.org/vlc/), se ainda não tiver.
-2. Baixe o [instalador](https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe) e dê
+1. Baixe o [instalador](https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe) e dê
    dois cliques. Ele instala, cria o atalho e abre. Se o Windows avisar que não conhece o programa, escolha **Mais
    informações** e **Executar assim mesmo**.
-3. Escolha a pasta e cole a chave do TMDB uma vez. Para trazer perfis, lista e progresso do site, baixe o backup lá e
+2. Escolha a pasta e cole a chave do TMDB uma vez. Para trazer perfis, lista e progresso do site, baixe o backup lá e
    restaure no programa, na engrenagem.
 
 ### Onde colocar a chave do TMDB
@@ -93,7 +92,7 @@ título e use **Corrigir título**, que também troca só o nome mostrado e a ca
 Quem toca o vídeo é o Chrome. MP4 e a maioria dos MKV com H.264 e som AAC funcionam. AVI não abre, som AC-3
 e DTS fica mudo, e H.265 depende da placa de vídeo. Nesses casos o site avisa e baixa uma lista que o
 [VLC](https://www.videolan.org/vlc/) abre do ponto em que você parou; em séries, com os episódios seguintes.
-Legendas e áudios embutidos no MKV só podem ser trocados no VLC.
+No site, legendas e áudios embutidos no MKV só podem ser trocados no VLC. No programa, dá para trocar no próprio player.
 
 ### Todos os vídeos dentro do programa
 
