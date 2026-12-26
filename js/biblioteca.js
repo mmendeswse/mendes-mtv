@@ -12,7 +12,7 @@ export const B = { pasta: null, nome: "", arquivos: [], legendas: [], fichas: ne
 
 export async function carregar() {
   const [h, indice, fichas] = await Promise.all([banco.ler("pasta"), banco.ler("indice"), banco.lerFichas()]);
-  B.pasta = h || null; B.nome = h?.name || ""; B.fichas = fichas;
+  B.pasta = h || null; B.nome = h?.name || indice?.nome || ""; B.fichas = fichas;
   if (indice) { B.arquivos = indice.arquivos; B.legendas = indice.legendas; interpretarTudo(); montar(); }
 }
 
@@ -80,12 +80,12 @@ function montarEpisodios(it) {
 export const nomeTemporada = (n) => (n === 0 ? "Especiais" : "Temporada " + n);
 
 /* ---------- pasta ---------- */
-export async function trocarPasta() {
-  const h = await pasta.escolher();
+export async function trocarPasta(soltos) {
+  const h = await pasta.escolher(soltos);
   const antes = { pasta: B.pasta, nome: B.nome };
   B.pasta = h; B.nome = h.name;
   try { await atualizar({ nova: true }); } catch (e) { Object.assign(B, antes); throw e; }
-  await banco.gravar("pasta", h);
+  await banco.gravar("pasta", h.mapa ? null : h);   // arquivos do iPad não podem ser guardados entre visitas
   navigator.storage?.persist?.();
 }
 export async function atualizar({ nova = false } = {}) {
@@ -100,7 +100,7 @@ export async function atualizar({ nova = false } = {}) {
     await Promise.all(Array.from({ length: 8 }, async () => { while (i < novos.length) { const c = novos[i++]; try { datas.set(c, (await pasta.abrir(B.pasta, c)).lastModified); } catch { datas.set(c, 0); } } }));
     B.arquivos = r.videos.map((caminho) => ({ caminho, data: datas.get(caminho) || 0 })); B.legendas = r.legendas;
     interpretarTudo(); montar();
-    await banco.gravar("indice", { arquivos: B.arquivos, legendas: B.legendas });
+    await banco.gravar("indice", { nome: B.nome, arquivos: B.arquivos, legendas: B.legendas });
     return { total: r.videos.length, novos: novos.length, erros: r.erros };
   } finally { B.varrendo = false; avisar("estado"); avisar("mudou"); if (B.itens.length) completar(); }
 }

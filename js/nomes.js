@@ -10,7 +10,7 @@ const ARQUIVO_IGNORADO = /^\._|(^|[\s._-])(sample|trailer|teaser)$/i;
 const DE_FILMES = new Set(["filmes", "filme", "movies", "movie", "cinema"]);
 const DE_SERIES = new Set(["series", "serie", "seriados", "tv", "tv shows", "shows", "animes", "anime", "novelas", "minisseries"]);
 const GENERICAS = new Set(["filmes e series", "series e filmes", "videos", "video", "downloads", "desenhos", "documentarios",
-  "infantil", "dublado", "dublados", "legendado", "legendados", "nacional", "nacionais", "4k", "hd", "assistidos", "novos"]);
+  "infantil", "dublado", "dublados", "legendado", "legendados", "nacional", "nacionais", "4k", "hd", "assistidos", "novos", "arquivos escolhidos"]);
 
 const RUIDO = /(?:^|[\s(\-])(\d{3,4}[pi]|4k|uhd|blu ?ray|b[dr]rip|web ?(?:dl|rip)|hdtv|hdrip|hdcam|dvd(?:rip|scr|r)?|[xh] ?26[45]|hevc|xvid|divx|aac|ac3|e?ac3|dts|ddp? ?5 ?1|10 ?bits?|remux|dual ?[aá]udio|multi ?audio|dublado|legendado|remastered|remasterizado|extended|unrated|director'?s cut|proper|repack|hdr(?:10)?|complete series|complete|s[eé]rie completa|completa)(?=$|[\s)\-])/i;
 

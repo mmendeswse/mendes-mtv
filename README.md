@@ -1,8 +1,8 @@
-# Mendesflix
+# Mendes MTV
 
 **Acesse:** https://mmendeswse.github.io/mendes-mtv/
 
-![Tela inicial do Mendesflix](imagens/01-inicio.png)
+![Tela inicial do Mendes MTV](imagens/01-inicio.png)
 
 Seus filmes e séries do HD, com cara de streaming. Você escolhe a pasta no navegador, o site monta a
 coleção com capas, sinopses e episódios, e toca os vídeos direto do computador. É feito com HTML, CSS
@@ -10,9 +10,18 @@ e JavaScript puro, sem etapa de compilação.
 
 ## Como usar
 
-1. Abra o site no **Chrome** ou no **Edge**, num computador. Outros navegadores não deixam um site ler pastas.
+1. Abra o site no **Chrome** ou no **Edge**, no computador onde está o HD. No iPad, veja a tabela abaixo.
 2. Aperte **Escolher a pasta** e aponte para a pasta que contém os filmes e as séries.
 3. Cole a sua chave do TMDB, como explicado abaixo.
+
+| Onde | Como abrir ou instalar | Como apontar as mídias |
+| --- | --- | --- |
+| Computador | [Abra o site](https://mmendeswse.github.io/mendes-mtv/) no Chrome ou Edge; para instalar, use o ícone no fim da barra de endereço | Uma vez só; o navegador lembra a pasta |
+| iPad | No Safari: Compartilhar, *Adicionar à Tela de Início* | A cada vez que abrir; a coleção e o progresso ficam guardados |
+
+Instalado, ele tem ícone próprio e abre sem internet. O iPad não enxerga o `D:` do computador: os vídeos
+precisam aparecer no aplicativo Arquivos (HD ligado ao iPad, pasta de rede ou vídeos copiados), de preferência
+em MP4, porque o Safari não toca MKV nem AVI.
 
 ### Onde colocar a chave do TMDB
 
@@ -21,13 +30,13 @@ A chave é um código grátis que traz as capas, as sinopses e os episódios.
 1. Entre no [TMDB](https://www.themoviedb.org/login) ou [crie uma conta](https://www.themoviedb.org/signup).
 2. Abra a [página da API](https://www.themoviedb.org/settings/api) e copie a “Chave da API” (API Key). Se ainda não
    tiver, peça uma para uso pessoal.
-3. No Mendesflix, abra a **engrenagem**, no alto à direita, cole em **Chave do TMDB** e aperte **Salvar**.
+3. No Mendes MTV, abra a **engrenagem**, no alto à direita, cole em **Chave do TMDB** e aperte **Salvar**.
 
 ![Onde colar a chave do TMDB](imagens/02-chave.png)
 
 O “Token de leitura da API” também funciona. Não coloque a chave em nenhum arquivo deste repositório: ele é público.
 
-### Outras visitas
+### Outras visitas no computador
 
 Na próxima visita, o Chrome pergunta de novo se o site pode ler a pasta. Escolha **Permitir em todas as
 visitas** para ele não perguntar mais.
@@ -54,7 +63,7 @@ Legendas e áudios embutidos no MKV só podem ser trocados no VLC.
 
 ## Privacidade
 
-- Os vídeos nunca saem do computador, e o site só pede permissão de leitura.
+- Os vídeos nunca saem do aparelho, e o site só pede permissão de leitura.
 - Para achar capas e sinopses, o **nome e o ano** de cada título vão para a busca do TMDB. Sem chave, nada é enviado.
 - A chave, o progresso e a lista ficam no navegador. A chave não entra no backup nem neste repositório.
 - A regra de segurança no `index.html` impede a página de falar com qualquer endereço que não seja o TMDB.
