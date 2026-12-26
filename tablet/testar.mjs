@@ -55,7 +55,8 @@ async function assistir(titulo, ep = 0) {
   await rodar(`() => { location.hash = "#/"; }`); await dormir(400);
   await rodar(`async () => { const b = await import("/js/biblioteca.js"), p = await import("/js/player.js"); const it = b.B.itens.find((x) => x.titulo.startsWith(${JSON.stringify(titulo)})); if (!it) throw new Error(b.B.itens.map((x) => x.titulo).join()); location.hash = p.endereco(it.videos[${ep}]); }`);
   await ate(`() => document.querySelector("#player .tela")?.currentTime > 2 && !document.querySelector("#player .tela").paused`);
-  await dormir(2500); const n = await numeros(), t = await tempo(), info = await rodar(`() => { const x = document.querySelector("#player .tela"); return { d: x.duration, l: x.videoWidth, painel: document.querySelector(".p-painel").hidden }; }`);
+  // retomando do meio, o tempo já passa de 2 antes da primeira imagem: espera a contagem, não o relógio
+  await ate(`async () => { const n = await mendes.numeros(); return n && n.imagens > 3 && n.sons > 5; }`); await dormir(1000); const n = await numeros(), t = await tempo(), info = await rodar(`() => { const x = document.querySelector("#player .tela"); return { d: x.duration, l: x.videoWidth, painel: document.querySelector(".p-painel").hidden }; }`);
   const a = foto(titulo.replace(/\W+/g, "-")); await dormir(700); const b = foto(titulo.replace(/\W+/g, "-") + "-depois"); console.log(titulo, n, t, info);
   assert.ok(n.imagens > 3, `${titulo}: sem imagem`); assert.ok(n.sons > 5, `${titulo}: sem som`); assert.ok(info.painel, "apareceu um erro"); assert.ok(!a.equals(b), "a tela não mudou"); return { t, ...info };
 }
