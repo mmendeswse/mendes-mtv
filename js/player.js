@@ -3,7 +3,7 @@ import { $, $$, esc, icone, relogio, aviso, baixar } from "./util.js";
 import { ajustes, salvarAjustes, progresso } from "./banco.js";
 import { decodificar, lerLegenda } from "./legendas.js";
 import { urlArquivo, caminhoLocal } from "./nomes.js";
-import { temVLC } from "./pasta.js";
+import { temVLC, pc, enderecoDe } from "./pasta.js";
 import * as bib from "./biblioteca.js";
 import { C, converter, converterSozinho, cancelar, naFila, podeConverter } from "./conversor.js";
 
@@ -12,6 +12,7 @@ const caixa = () => $("#player");
 
 export async function tocar(v, { doInicio = false } = {}) {
   fechar();
+  if (soNoVLC(v)) return tocarNoVLC(v, doInicio ? 0 : progresso[v.chave]?.t || 0);
   const p = caixa(), it = v.item, prox = bib.seguinte(v);
   const eu = a = { v, url: "", falas: [], atraso: 0, faixas: bib.legendas(v), corte: new AbortController(), salvo: 0 };
   const sig = { signal: eu.corte.signal };
@@ -54,7 +55,7 @@ export async function tocar(v, { doInicio = false } = {}) {
     tempoNaTela();
     if (Math.abs(video.currentTime - eu.salvo) > 5) { eu.salvo = video.currentTime; guardar(); }
     // o Chrome toca em silêncio quando não conhece o áudio (AC-3, DTS)
-    if (!eu.ouviu && !video.paused && video.currentTime - (eu.inicio ??= video.currentTime) > 1.5) { eu.ouviu = true; if (navigator.userAgentData && video.webkitAudioDecodedByteCount === 0) semSom(eu); }
+    if (!eu.ouviu && !video.paused && video.currentTime - (eu.inicio ??= video.currentTime) > 1.5) { eu.ouviu = true; if ((pc || navigator.userAgentData) && video.webkitAudioDecodedByteCount === 0) semSom(eu); }
   }, sig);
   video.addEventListener("seeking", () => { if (!eu.ouviu) eu.inicio = undefined; }, sig);
   for (const ev of ["play", "pause"]) video.addEventListener(ev, () => { const b = $("[data-p=play]", p); if (b) b.innerHTML = icone(video.paused ? "play" : "pausa"); acordar(); if (video.paused) guardar(); }, sig);
@@ -70,7 +71,7 @@ export async function tocar(v, { doInicio = false } = {}) {
   try {
     const f = await bib.arquivo(v.arquivo.caminho);
     if (a !== eu) return;
-    eu.url = video.src = URL.createObjectURL(f);     // lê aos poucos do disco, sem carregar o filme inteiro
+    eu.url = video.src = enderecoDe(f);     // lê aos poucos do disco, sem carregar o filme inteiro
     video.play().catch(() => {});
   } catch (e) { if (a === eu) falhou("arquivo"); return; }
   if (ajustes.legenda) { const l = eu.faixas.find((x) => x.idioma === ajustes.legenda && !/forçada/.test(x.rotulo)) || eu.faixas.find((x) => !x.idioma); if (l) await usarLegenda(l); }
@@ -158,6 +159,7 @@ function menu(abrir) {
 /* ---------- quando não dá para tocar aqui ---------- */
 /** O som não toca aqui: converte sozinho e, quando a cópia fica pronta, o vídeo recomeça com som (ver aoConverter em app.js). */
 async function semSom(eu) {
+  if (pc) return falhou("som");
   eu.video.pause();
   if (!naFila(eu.v)) await converterSozinho(eu.v);
   if (a === eu) falhou("som");
@@ -176,6 +178,8 @@ export const tocandoAgora = () => a?.v;
 export const somFalhou = () => falhou("som");
 function falhou(tipo) {
   if (!a) return;
+  // no programa, o que a janela não toca vai sozinho para o VLC, e da próxima vez vai direto
+  if (pc && tipo !== "arquivo") { const { v, video } = a; lembrarVLC(v); const t = video.currentTime || 0; fechar(); return tocarNoVLC(v, t > 10 ? t : progresso[v.chave]?.t || 0); }
   if (tipo === "som" && naFila(a.v)) { a.video.pause(); return andamento(); }
   const p = $(".p-painel", caixa()), nome = a.v.arquivo.caminho.split("/").pop();
   const vlc = temVLC() ? " No VLC ele abre normalmente." : " Neste aparelho, abra pelo aplicativo VLC.";
@@ -206,8 +210,39 @@ function contarProximo(prox) {
   passo();
 }
 
+/* ---------- programa de computador: VLC ---------- */
+const SO_VLC = /\.(avi|vob|iso|wmv|mpe?g|flv|divx|rmvb|m2ts|ts|3gp)$/i, K = "mendes-mtv:vlc";
+const lembrados = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return {}; } };
+const lembrarVLC = (v) => { try { localStorage.setItem(K, JSON.stringify({ ...lembrados(), [v.arquivo.caminho]: 1 })); } catch { /* pergunta de novo da próxima vez */ } };
+const soNoVLC = (v) => !!pc && (SO_VLC.test(v.arquivo.caminho) || !!lembrados()[v.arquivo.caminho]);
+let noVLC = null;                                    // { id, v }: o que está aberto lá
+async function tocarNoVLC(v, t) {
+  const p = caixa(), id = String(Date.now()); noVLC = { id, v };
+  p.hidden = false; document.body.classList.add("tocando");
+  const painel = (h, x, botoes = "") => { p.innerHTML = `<div class="p-painel"><h2>${h}</h2><p>${x}</p><p class="arquivo">${esc(v.arquivo.caminho.split("/").pop())}</p><div class="acoes">${botoes}<a class="botao" href="#/titulo/${encodeURIComponent(v.item.id)}">Voltar</a></div></div>`; $(".botao", p).focus(); };
+  painel("Abrindo no VLC…", "O site não toca este formato, então ele abre no VLC. O ponto em que você parar fica guardado aqui.");
+  const l = ajustes.legenda && bib.legendas(v).find((x) => x.idioma === ajustes.legenda && !/forçada/.test(x.rotulo));
+  const r = await pc.vlc(id, v.arquivo.caminho, { tempo: t, legenda: l?.caminho || null });
+  if (noVLC?.id !== id) return;
+  if (r === "ok") return painel("Tocando no VLC", "O ponto em que você parar fica guardado aqui.");
+  noVLC = null;
+  if (r === "semvlc") painel("Falta o VLC", "Este formato precisa do VLC, que é grátis. Instale e abra o vídeo de novo.", '<a class="botao forte" href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">Baixar o VLC</a>');
+  else painel("Não encontrei o arquivo", "O HD pode estar desconectado, ou o arquivo mudou de lugar.");
+}
+pc?.aoVLC(({ id, t, d, fim }) => {
+  if (noVLC?.id !== id) return;
+  const { v } = noVLC, acabou = fim && d > 0 && (t / d > 0.95 || d - t < 6);
+  if (d > 0 && (t > 10 || acabou)) bib.anotar(v, acabou ? d : t, d);
+  if (!fim) return;
+  noVLC = null;
+  if (location.hash !== endereco(v)) return bib.eventos.dispatchEvent(new CustomEvent("mudou"));
+  const prox = acabou && ajustes.proximo && bib.seguinte(v);
+  if (prox) irPara(prox); else location.hash = "#/titulo/" + encodeURIComponent(v.item.id);
+});
+
 /** Baixa uma lista .m3u8 que aponta para o arquivo no disco; em séries, segue com os próximos episódios. */
 export async function abrirNoVLC(v, t = 0) {
+  if (pc) { fechar(); if (location.hash !== endereco(v)) history.pushState(null, "", endereco(v)); return tocarNoVLC(v, t || progresso[v.chave]?.t || 0); }
   if (!ajustes.caminho && !(await perguntarCaminho())) return;
   const fila = [v]; while (fila.length < 60) { const n = bib.seguinte(fila.at(-1)); if (!n) break; fila.push(n); }
   const linhas = ["#EXTM3U"];
@@ -216,6 +251,7 @@ export async function abrirNoVLC(v, t = 0) {
   aviso("Lista baixada. Clique nela nos downloads do Chrome para abrir no VLC.", 7000);
 }
 export async function copiarCaminho(v) {
+  if (pc) { try { await navigator.clipboard.writeText(await pc.caminho(v.arquivo.caminho)); aviso("Caminho copiado."); } catch { aviso("Não consegui copiar."); } return; }
   if (!ajustes.caminho && !(await perguntarCaminho())) return;
   try { await navigator.clipboard.writeText(caminhoLocal(ajustes.caminho, v.arquivo.caminho)); aviso("Caminho copiado."); } catch { aviso("O navegador não deixou copiar."); }
 }
@@ -233,7 +269,7 @@ export const endereco = (v) => `#/assistir/${encodeURIComponent(v.item.id)}/${en
 const irPara = (v) => { if (v) location.replace(endereco(v)); };
 function sair() { location.hash = "#/titulo/" + encodeURIComponent(a.v.item.id); }
 export function fechar() {
-  if (!a) return;
+  if (!a) { const p = caixa(); if (!p.hidden) { p.hidden = true; p.innerHTML = ""; document.body.classList.remove("tocando"); } return; }
   guardar(); clearTimeout(dorme); a.corte.abort();
   if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
   a.video.pause(); a.video.removeAttribute("src"); a.video.load(); if (a.url) URL.revokeObjectURL(a.url);

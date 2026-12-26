@@ -67,3 +67,10 @@ test("cópia com som convertido fica no lugar do original", async () => {
   const r = trocarPorCopias([{ caminho: "a/Heat.ts", data: 5 }, { caminho: "a/Heat [AAC].mkv", data: 9 }, { caminho: "b/Heat.ts", data: 1 }, { caminho: "So [AAC].mkv", data: 2 }]);
   assert.deepEqual(r, [{ caminho: "a/Heat [AAC].mkv", data: 5, original: "a/Heat.ts" }, { caminho: "b/Heat.ts", data: 1, original: "b/Heat.ts" }, { caminho: "So [AAC].mkv", data: 2, original: "So.mkv" }]);
 });
+
+test("DVD na pasta VIDEO_TS vira um vídeo só, com o nome da pasta", async () => {
+  const { juntarDVD, nomeDoDVD } = await import("../js/nomes.js"), d = "Filmes/Heat (1995)/VIDEO_TS/";
+  assert.deepEqual(juntarDVD([d + "VIDEO_TS.VOB", d + "VTS_01_0.VOB", d + "VTS_01_1.VOB", d + "VTS_02_0.VOB", d + "VTS_02_1.VOB", d + "VTS_02_2.VOB", "a.iso"]), [d + "VTS_02_1.VOB", "a.iso"]);
+  const r = interpretar(nomeDoDVD(d + "VTS_02_1.VOB", "x"), { ...R, irmaos: 1 });
+  assert.deepEqual([r.tipo, r.titulo, r.ano], ["filme", "Heat", 1995]);
+});

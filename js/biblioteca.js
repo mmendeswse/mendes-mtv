@@ -2,7 +2,7 @@
 import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
-import { interpretar, legendasDoVideo, normalizar, semExtensao, trocarPorCopias, ehCopia } from "./nomes.js";
+import { interpretar, legendasDoVideo, normalizar, semExtensao, trocarPorCopias, ehCopia, nomeDoDVD } from "./nomes.js";
 import { ajustes, progresso, lista, correcoes } from "./banco.js";
 
 export const eventos = new EventTarget();
@@ -22,7 +22,7 @@ function interpretarTudo() {
   const dir = (c) => c.slice(0, c.lastIndexOf("/") + 1);
   const todos = trocarPorCopias(B.arquivos);
   for (const a of todos) irmaos[dir(a.caminho)] = (irmaos[dir(a.caminho)] || 0) + 1;
-  infos = todos.map((a) => { const n = irmaos[dir(a.caminho)]; return { ...a, irmaos: n, ...interpretar(a.original, { raiz: B.nome, irmaos: n }) }; });
+  infos = todos.map((a) => { const n = irmaos[dir(a.caminho)]; return { ...a, irmaos: n, ...interpretar(nomeDoDVD(a.original, B.nome), { raiz: B.nome, irmaos: n }) }; });
 }
 
 const VAZIA = { titulo: "", sinopse: "", poster: "", slogan: "", logo: "" };

@@ -2,6 +2,7 @@
    As fotos ficam junto das outras imagens (js/guarda.js), e o sw.js as entrega no endereço "quadro/…". */
 import "./guarda.js";
 import { B, arquivo, acesso } from "./biblioteca.js";
+import { enderecoDe } from "./pasta.js";
 const { guarda } = globalThis;
 
 export const Q = { total: 0, feito: 0, tirando: false };
@@ -53,7 +54,7 @@ const evento = (v, nome, ms) => new Promise((ok, erro) => {
 });
 /** Foge de tela preta e de letreiro: compara até quatro pontos e fica com o de mais detalhe. */
 async function fotografar(arquivo, largura) {
-  const v = document.createElement("video"), u = URL.createObjectURL(arquivo);
+  const v = document.createElement("video"), u = enderecoDe(arquivo);
   v.muted = v.playsInline = true; v.preload = "auto";
   try {
     const abriu = evento(v, "loadeddata", 25000); v.src = u; await abriu;

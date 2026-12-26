@@ -23,6 +23,18 @@ Instalado, ele tem ícone próprio e abre sem internet. O iPad não enxerga o `D
 precisam aparecer no aplicativo Arquivos (HD ligado ao iPad, pasta de rede ou vídeos copiados), de preferência
 em MP4, porque o Safari não toca MKV nem AVI.
 
+### Programa para Windows
+
+É o mesmo site numa janela própria, que lê o HD direto e abre no VLC o que o navegador não toca (AVI, DVD, ISO, som AC-3 e
+DTS). O ponto em que você para no VLC também fica guardado.
+
+1. Instale o [VLC](https://www.videolan.org/vlc/), se ainda não tiver.
+2. Baixe o [instalador](https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe) e dê
+   dois cliques. Ele instala, cria o atalho e abre. Se o Windows avisar que não conhece o programa, escolha **Mais
+   informações** e **Executar assim mesmo**.
+3. Escolha a pasta e cole a chave do TMDB uma vez. Para trazer perfis, lista e progresso do site, baixe o backup lá e
+   restaure no programa, na engrenagem.
+
 ### Onde colocar a chave do TMDB
 
 A chave é um código grátis que traz as capas, as sinopses e os episódios.
@@ -129,7 +141,9 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 
 Testes: `node --test testes/*.test.mjs`. Ao criar um arquivo novo, inclua na lista do `sw.js`.
 
-**Próximo passo:** versão de computador com instalador. Ela reaproveita tudo e troca só `js/pasta.js`.
+**Programa:** `computador/` é a janela (Electron) em volta destes mesmos arquivos; `npm install` e `npm run abrir` nessa
+pasta abrem uma cópia de teste. Para lançar uma versão, aumente o número em `computador/package.json`: ao entrar na `main`,
+o GitHub monta o instalador e publica em Releases.
 
 Fichas e imagens do [TMDB](https://www.themoviedb.org). Este produto usa a API do TMDB, mas não é endossado
 nem certificado pelo TMDB. Letra Gabarito, licença OFL.

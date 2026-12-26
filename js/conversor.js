@@ -6,7 +6,7 @@ import * as pasta from "./pasta.js";
 export const C = { atual: null, fila: [], fracao: 0 };
 let avisar = () => {}, parar = null;
 export const aoConverter = (f) => { avisar = f; };          // recebe { v, pronto } ou { v, erro } no fim; nada durante
-export const podeConverter = () => !!bib.B.pasta && !bib.B.pasta.mapa && pasta.temVLC() && "createWritable" in (window.FileSystemFileHandle?.prototype || {});
+export const podeConverter = () => !!bib.B.pasta && !bib.B.pasta.mapa && !pasta.pc && pasta.temVLC() && "createWritable" in (window.FileSystemFileHandle?.prototype || {});
 const desistiu = new Set();                          // falhou ou a pessoa cancelou: não começa sozinho de novo
 /** Começa sem perguntar nada, se já houver permissão ou se o clique que abriu o vídeo ainda valer para o Chrome perguntar. */
 export async function converterSozinho(v) {
