@@ -82,7 +82,7 @@ export function avatarSeguro(a) {
 }
 function juntar(id, x) {                              // em cada item vale o registro mais recente
   const p = lerLS("progresso" + sufixo(id), {}), l = lerLS("lista" + sufixo(id), {}), s = lerLS("audios" + sufixo(id), {});
-  for (const [k, v] of Object.entries(objeto(x.progresso))) if (v && typeof v === "object" && (!p[k] || (p[k].q || 0) < (v.q || 0))) p[k] = { t: +v.t || 0, d: +v.d || 0, v: !!v.v, q: +v.q || 0 };
+  for (const [k, v] of Object.entries(objeto(x.progresso))) if (v && typeof v === "object" && (!p[k] || (p[k].q || 0) < (v.q || 0))) p[k] = { t: +v.t || 0, d: +v.d || 0, v: !!v.v, q: +v.q || 0, ...(v.f ? { f: 1 } : {}) };
   for (const [k, v] of Object.entries(objeto(x.lista))) l[k] ||= +v || Date.now();
   for (const [k, v] of Object.entries(objeto(x.audios))) if (v && typeof v === "object") s[k] ||= { idioma: String(v.idioma || "").slice(0, 12), titulo: String(v.titulo || "").slice(0, 80) };
   salvar("audios" + sufixo(id), s); salvar("progresso" + sufixo(id), p); salvar("lista" + sufixo(id), l);

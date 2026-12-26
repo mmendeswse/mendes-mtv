@@ -270,11 +270,14 @@ export function retomar(it) {
   return visto(com) ? seguinte(com) || (it.tipo === "serie" ? it.videos.find((v) => !visto(v)) : null) || it.videos[0] : com;
 }
 export const terminou = (it) => (it.tipo === "serie" ? it.videos.every(visto) : it.videos.some((v) => visto(v) && !seguinte(v)));
+const ultimoDe = (it) => it.videos.map((v) => progresso[v.chave]).filter(Boolean).sort((a, b) => b.q - a.q)[0];
+/** Tira de "Continuar assistindo" sem perder o ponto; assistir de novo traz de volta, porque anotar() refaz o registro. */
+export function tirarDoContinuar(it) { const p = ultimoDe(it); if (p) p.f = 1; banco.salvarProgresso(); }
 export function continuar() {
   const r = [];
   for (const it of B.itens) {
     const q = Math.max(0, ...it.videos.map((v) => progresso[v.chave]?.q || 0));
-    if (!q || terminou(it)) continue;
+    if (!q || terminou(it) || ultimoDe(it).f) continue;
     const v = retomar(it);
     if (it.tipo === "serie" || (progresso[v.chave]?.t || 0) > 0 || it.videos.some(visto)) r.push({ item: it, video: v, q });
   }

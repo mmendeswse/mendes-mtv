@@ -24,7 +24,7 @@ function desenhar({ manter = false } = {}) {
   if (r === "assistir") return assistir(p, q);
   player.fechar(); player.sairDaTelaCheia(); if (!manter) previa.fechar();
   const mesma = manter || telaAtual === chave, y = scrollY, filas = mesma ? Object.fromEntries($$("[data-fila]", tela).map((f) => [f.dataset.fila, $(".trilho", f).scrollLeft])) : {};
-  if (!mesma) { rolagens[telaAtual] = rolagemAntes; temporada = null; }
+  if (!mesma) { telas.editar(); rolagens[telaAtual] = rolagemAntes; temporada = null; }
   telaAtual = chave;
   $$("#menu a").forEach((a) => { if (a.getAttribute("href") === (r ? "#/" + r : "#/")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (r !== "busca" && document.activeElement !== $("#busca")) $("#busca").value = "";
@@ -108,6 +108,8 @@ document.addEventListener("click", async (e) => {
     case "liberar": if (await liberar()) atualizar(); return;
     case "atualizar": if (await liberar()) atualizar(true); return;
     case "rolar": { const t = $(".trilho", b.parentNode); return t.scrollBy({ left: d.n * t.clientWidth * 0.85, behavior: "smooth" }); }
+    case "editar": telas.editar(d.filaDe); desenhar({ manter: true }); return $(`[data-fila="${d.filaDe}"] .editar`)?.focus();
+    case "tirar": if (d.filaDe === "lista") bib.alternarLista(it); else { bib.tirarDoContinuar(it); aviso("Tirado da fileira. O ponto em que você parou continua guardado."); } return desenhar({ manter: true });
     case "destaque": return mudarDestaque(+d.n);
     case "lista": bib.alternarLista(it); { const r = b.classList.contains("bola"); b.outerHTML = telas.botaoLista(it, r); if (r) previa.marcar(); return; }
     case "visto": { const vs = d.t === undefined ? it.videos : it.videos.filter((x) => x.temporada === +d.t); bib.marcar(vs, b.getAttribute("aria-pressed") !== "true"); if (d.t !== undefined) temporada = +d.t; return desenhar({ manter: true }); }
