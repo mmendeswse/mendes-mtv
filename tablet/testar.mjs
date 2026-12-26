@@ -29,7 +29,7 @@ const fim = Buffer.alloc(8); fim.writeDoubleBE(indice.length); fs.writeFileSync(
 adb("install", "-r", "-g", apk);
 let cartao; for (let i = 0; i < 60 && !cartao; i++) { cartao = /public:\S+ mounted ([0-9A-F]{4}-[0-9A-F]{4})/.exec(sh("sm list-volumes all"))?.[1]; if (!cartao) await dormir(1000); }
 assert.ok(cartao, "sem cartão no tablet simulado: " + sh("sm list-volumes all")); console.log("cartão:", cartao);
-adb("push", P, `/storage/${cartao}/`); sh("cmd connectivity airplane-mode enable"); sh("logcat -c"); sh("settings put system user_rotation 1; settings put system accelerometer_rotation 0");
+adb("push", P, `/storage/${cartao}/`); sh("cmd connectivity airplane-mode enable"); sh("logcat -c"); sh("settings put global hide_error_dialogs 1"); sh("settings put system user_rotation 1; settings put system accelerometer_rotation 0");
 let ws, c = 0;
 async function ligar() {
   sh(`am start -W -n ${APP}/.Principal`); ws?.close(); let alvo;
@@ -42,7 +42,8 @@ const ate = async (f, seg = 40) => { let erro; for (let i = 0; i < seg * 4; i++)
 async function tocarEm(re, seg = 30) {
   let x = ""; for (let i = 0; i < seg; i++) {
     try { sh("uiautomator dump /data/local/tmp/t.xml"); x = sh("cat /data/local/tmp/t.xml"); } catch { /* tela mudando */ }
-    for (const n of x.match(/<node [^>]*>/g) || []) { const t = /text="([^"]*)"/.exec(n)[1], b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n); if (re.test(t) && !/enabled="false"/.test(n) && b) { sh(`input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`); console.log("  toquei em:", t); await dormir(1500); return; } }
+    const quer = /isn&apos;t responding|isn't responding/.test(x) ? /^Wait$/ : re;       // o Android simulado é lento e às vezes reclama dele mesmo
+    for (const n of x.match(/<node [^>]*>/g) || []) { const t = /text="([^"]*)"/.exec(n)[1], b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n); if (quer.test(t) && !/enabled="false"/.test(n) && b) { sh(`input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`); console.log("  toquei em:", t); await dormir(1500); if (quer === re) return; break; } }
     await dormir(1000);
   }
   foto("sem-botao"); throw new Error(`não achei ${re}: ${(x.match(/text="[^"]+"/g) || []).join(" ")}`);
