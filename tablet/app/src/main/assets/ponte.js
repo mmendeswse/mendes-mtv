@@ -1,7 +1,7 @@
 /* Liga a página ao aplicativo do tablet. Tem os mesmos nomes da ponte do programa para Windows (computador/ponte.cjs), mais "tela":
    um elemento que se comporta como <video>, mas quem toca é o VLC, atrás da página. */
 (() => {
-  const N = globalThis.Nativo, espera = new Map(), infos = new Map(); let n = 0, atual = null;
+  const N = globalThis.Nativo, espera = new Map(), infos = new Map(); let n = 0, atual = null, pronta = null;
   document.documentElement.classList.add("tablet");
   const pedir = (o, ...a) => new Promise((ok, erro) => { const id = ++n; espera.set(id, [ok, erro]); N.pedir(id, o, JSON.stringify(a)); });
   globalThis.mendesResposta = (id, bem, x) => { const e = espera.get(id); if (!e) return; espera.delete(id); if (bem) e[0](x); else e[1](new Error(x)); };
@@ -44,7 +44,9 @@
 
   globalThis.mendes = {
     tablet: true, tela, numeros: () => pedir("numeros"),
-    escolher: () => pedir("escolher").catch((e) => { if (e.message === "cancelado") return null; throw e; }),
+    /** O Android pode fechar o aplicativo com o seletor de pasta aberto. A pasta escolhida ali espera aqui, e o próximo "escolher" a devolve. */
+    async escolhida() { pronta = await pedir("escolhida").catch(() => null); return !!pronta; },
+    escolher: () => pronta ? ((p) => { pronta = null; return Promise.resolve({ nome: p }); })(pronta) : pedir("escolher").catch((e) => { if (e.message === "cancelado") return null; throw e; }),
     async listar() { const r = await pedir("listar"); tamanhos.clear(); for (const [c, t, d] of r.achados) tamanhos.set(c, { tamanho: t, data: d }); return { achados: [...tamanhos.keys()], erros: r.erros }; },
     info: async (c) => tamanhos.get(c) || pedir("info", c),
     video: async (c) => infos.get(c) || null,             // o VLC só conta as faixas quando abre o vídeo: chegam pelo elemento, em "info"

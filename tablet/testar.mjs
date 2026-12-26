@@ -30,14 +30,16 @@ adb("install", "-r", "-g", apk);
 let cartao; for (let i = 0; i < 60 && !cartao; i++) { cartao = /public:\S+ mounted ([0-9A-F]{4}-[0-9A-F]{4})/.exec(sh("sm list-volumes all"))?.[1]; if (!cartao) await dormir(1000); }
 assert.ok(cartao, "sem cartão no tablet simulado: " + sh("sm list-volumes all")); console.log("cartão:", cartao);
 adb("push", P, `/storage/${cartao}/`); sh("cmd connectivity airplane-mode enable"); sh("logcat -c"); sh("settings put global hide_error_dialogs 1; settings put secure immersive_mode_confirmations confirmed"); sh("settings put system user_rotation 0; settings put system accelerometer_rotation 0");
+const pid = () => { try { return sh(`pidof ${APP}`).trim(); } catch { return ""; } };
+process.on("exit", (n) => { if (n) try { console.log(sh("logcat -d -v time -b main,system,events,crash").split("\n").filter((x) => /mendesmtv|MTV|lowmemory|lmkd|AndroidRuntime|DEBUG|chromium.*(ERROR|FATAL)/.test(x)).slice(-120).join("\n")); } catch { /* sem tablet */ } });
 let ws, c = 0;
-async function ligar() {
-  sh(`am start -W -n ${APP}/.Principal`); ws?.close(); let alvo;
+async function ligar(abrir = true) {
+  if (abrir) sh(`am start -W -n ${APP}/.Principal`); ws?.close(); let alvo;
   for (let i = 0; i < 80 && !alvo; i++) { await dormir(500); try { const pid = sh(`pidof ${APP}`).trim(); adb("forward", "tcp:9555", `localabstract:webview_devtools_remote_${pid}`); alvo = (await (await fetch("http://127.0.0.1:9555/json")).json()).find((x) => x.type === "page" && x.url.includes("appassets")); } catch { /* abrindo */ } }
   assert.ok(alvo, "o aplicativo não abriu"); ws = new WebSocket(alvo.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
 }
-const rodar = (f) => new Promise((ok, no) => { const id = ++c, ouvir = (e) => { const m = JSON.parse(e.data); if (m.id !== id) return; ws.removeEventListener("message", ouvir); if (m.error || m.result.exceptionDetails) no(new Error(JSON.stringify(m.error || m.result.exceptionDetails))); else ok(m.result.result.value); }; ws.addEventListener("message", ouvir); ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression: `(${f})()`, awaitPromise: true, returnByValue: true, userGesture: true } })); });
-const ate = async (f, seg = 40) => { let erro; for (let i = 0; i < seg * 4; i++) { try { const r = await rodar(f); if (r) return r; } catch (e) { erro = e; } await dormir(250); } foto("parou"); throw new Error(`demorou: ${f} | ${erro?.message || ""} | ${await rodar("() => document.body.innerText.slice(0, 900)").catch(() => "")}`); };
+const rodar = (f) => new Promise((ok, no) => { const id = ++c, ouvir = (e) => { const m = JSON.parse(e.data); if (m.id !== id) return; ws.removeEventListener("message", ouvir); if (m.error || m.result.exceptionDetails) no(new Error(JSON.stringify(m.error || m.result.exceptionDetails))); else ok(m.result.result.value); }; ws.addEventListener("message", ouvir); ws.addEventListener("close", () => no(new Error("a página caiu")), { once: true }); ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression: `(${f})()`, awaitPromise: true, returnByValue: true, userGesture: true } })); });
+const ate = async (f, seg = 40) => { let erro; for (let i = 0; i < seg * 4; i++) { try { const r = await rodar(f); if (r) return r; } catch (e) { erro = e; if (ws.readyState > 1) { console.log("  a página caiu: ligando de novo"); await ligar(false); } } await dormir(250); } foto("parou"); throw new Error(`demorou: ${f} | ${erro?.message || ""} | ${await rodar("() => document.body.innerText.slice(0, 900)").catch(() => "")}`); };
 /** Toca no que está escrito na tela do Android (o seletor de pasta não é da página). */
 async function tocarEm(re, seg = 30, antes = null) {       // antes: o toque anterior, repetido se a tela não saiu do lugar
   let x = ""; for (let i = 0; i < seg; i++) {
@@ -64,7 +66,9 @@ async function assistir(titulo, ep = 0) {
 
 await ligar(); console.log(await rodar("() => navigator.userAgent")); await ate(`() => !!document.querySelector(".bemvindo")`); foto("boas-vindas");
 await rodar(`() => { document.querySelector("#tela [data-acao=pasta]").click(); }`); await dormir(3000); foto("seletor");
-await tocarEm(/^Filmes e Séries$/); await tocarEm(/^(use this folder|usar esta pasta)$/i, 40, /^Filmes e Séries$/); await tocarEm(/^(allow|permitir)$/i, 40, /^(use this folder|usar esta pasta)$/i);
+// tablet com pouca memória: o Android fecha o aplicativo enquanto a pessoa escolhe a pasta
+for (let i = 0; i < 20 && pid(); i++) { sh(`am kill ${APP}`); await dormir(500); } assert.equal(pid(), "", "o aplicativo não fechou"); console.log("  aplicativo fechado com o seletor aberto");
+await tocarEm(/^Filmes e Séries$/); await tocarEm(/^(use this folder|usar esta pasta)$/i, 40, /^Filmes e Séries$/); await tocarEm(/^(allow|permitir)$/i, 40, /^(use this folder|usar esta pasta)$/i); await ligar(false);
 await ate(`() => document.querySelector("#eu")?.textContent.trim() === "A" && document.querySelectorAll("#tela .cartao").length >= 5`, 60); await dormir(2500); foto("inicio");
 const s = await rodar(`async () => { const b = await import("/js/biblioteca.js"), i = [...document.querySelectorAll("#tela .cartao img")]; return { itens: b.B.itens.map((x) => x.titulo), capas: i.filter((x) => /capa.jpg/.test(x.src) && x.naturalWidth === 500).length, lista: b.minhaLista().length, filas: [...document.querySelectorAll("[data-fila]")].map((x) => x.dataset.fila), rede: navigator.onLine, faixa: document.querySelector("#faixa").textContent }; }`);
 console.log(s); assert.equal(s.itens.length, 5); assert.ok(s.capas > 0, "a capa do cartão não apareceu"); assert.equal(s.lista, 1); assert.ok(s.filas.includes("continuar")); assert.equal(s.rede, false, "não estava sem internet");

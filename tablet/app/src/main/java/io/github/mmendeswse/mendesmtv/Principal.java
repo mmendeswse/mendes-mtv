@@ -91,6 +91,7 @@ public class Principal extends Activity {
                         case "listar": if (!arq.tem()) recusar(id, "sem pasta"); else responder(id, arq.listar()); break;
                         case "info": responder(id, arq.info(a.getString(0))); break;
                         case "foto": responder(id, toca.foto(a.getString(0), a.getInt(1))); break;
+                        case "escolhida": { String nome = guardado.getString("escolhida", null); if (nome != null) guardado.edit().remove("escolhida").apply(); responder(id, nome); break; }
                         case "escolher": runOnUiThread(() -> escolher(id)); break;
                         case "salvar": { String nome = a.getString(0), texto = a.getString(1); runOnUiThread(() -> salvar(id, nome, texto)); break; }
                         case "numeros": runOnUiThread(() -> { try { responder(id, toca.numeros()); } catch (JSONException e) { recusar(id, "erro"); } }); break;
@@ -122,7 +123,7 @@ public class Principal extends Activity {
     @Override protected void onActivityResult(int q, int r, Intent d) {
         super.onActivityResult(q, r, d); Uri u = r == RESULT_OK && d != null ? d.getData() : null;
         if (q == ARQUIVO) { if (campo != null) campo.onReceiveValue(u == null ? null : new Uri[] { u }); campo = null; return; }
-        int id = pedindo; pedindo = -1; if (id < 0) return;
+        int id = pedindo; pedindo = -1; if (id < 0 && q != PASTA) return;
         if (q == SALVAR) {
             String t = paraSalvar; paraSalvar = null; if (u == null) { responder(id, false); return; }
             linhas.execute(() -> { try (OutputStream s = getContentResolver().openOutputStream(u)) { s.write(t.getBytes(StandardCharsets.UTF_8)); responder(id, true); } catch (IOException | RuntimeException e) { recusar(id, "gravar"); } });
@@ -131,7 +132,9 @@ public class Principal extends Activity {
             if (!Arquivos.serve(u)) { recusar(id, "lugar"); return; }
             try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException e) { Log.w("MTV", e); }
             for (UriPermission p : getContentResolver().getPersistedUriPermissions()) if (!p.getUri().equals(u)) try { getContentResolver().releasePersistableUriPermission(p.getUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException e) { Log.w("MTV", e); }
-            arq.usar(u); guardado.edit().putString("pasta", u.toString()).apply();
+            arq.usar(u); SharedPreferences.Editor e1 = guardado.edit().putString("pasta", u.toString());
+            if (id < 0) e1.putString("escolhida", Arquivos.nomeDe(u));       // o Android fechou o aplicativo com o seletor aberto: a página nova pergunta quando abrir
+            e1.apply();
             try { responder(id, new JSONObject().put("nome", Arquivos.nomeDe(u))); } catch (JSONException e) { recusar(id, "erro"); }
         }
     }

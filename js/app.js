@@ -376,7 +376,8 @@ perfis.iniciar((mudou) => {
 });
 if ($("#quem").open && rota()[0] === "assistir") history.replaceState(null, "", "#/");   // não toca nada antes de saber quem é
 desenhar(); await faixa();
-if (B.pasta && (await bib.acesso(false).catch(() => "")) === "granted") atualizar(); else if (B.itens.length) bib.completar();
+if (await pasta.pc?.escolhida?.()) await trocar();
+else if (B.pasta && (await bib.acesso(false).catch(() => "")) === "granted") atualizar(); else if (B.itens.length) bib.completar();
 if (B.itens.length) navigator.storage?.persist?.();     // pede ao navegador para não apagar o que foi guardado
 navigator.serviceWorker?.addEventListener("controllerchange", () => { if (rota()[0] !== "assistir") desenhar({ manter: true }); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then((r) => r.active.postMessage("conferir")).catch(() => {});
