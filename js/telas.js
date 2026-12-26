@@ -21,23 +21,24 @@ const quantos = (it) => (it.tipo === "serie" ? plural(it.temporadas.filter(Boole
 const seloParte = (it) => (it.colecao ? `<span class="parte">Parte ${it.colecao.parte} de ${it.colecao.partes.length}</span>` : "");
 const barra = (f) => (f > 0 && f < 1 ? `<span class="barra"><i style="width:${Math.max(3, f * 100)}%"></i></span>` : "");
 
-export function cartao(it) {
+/** O começo do quadro: um link ou, com a fileira em edição, o botão que o tira dela. */
+const abre = (it, classe, destino, tirar) => (tirar ? `<button class="cartao ${classe} tirar" data-acao="tirar" data-fila-de="${tirar}" data-id="${esc(it.id)}" aria-label="Tirar ${esc(it.titulo)} desta fileira"` : `<a class="cartao ${classe}" href="${destino}" data-id="${esc(it.id)}"`);
+const fecha = (tirar) => (tirar ? "</button>" : "</a>"), xis = (tirar) => (tirar ? `<span class="xis">${icone("fechar")}</span>` : "");
+export function cartao(it, tirar = "") {
   const f = it.tipo === "filme" ? Math.max(0, ...it.videos.map(bib.fracao)) : 0;
-  return `<a class="cartao" href="${link(it)}" data-id="${esc(it.id)}" title="${esc(it.titulo)}">
-    <span class="capa">${capaDe(it) ? foto(capaDe(it)) : capaTexto(it.titulo)}${seloParte(it)}${bib.terminou(it) ? `<span class="visto" title="Visto">${icone("certo")}</span>` : ""}${barra(f)}</span>
-    <span class="nome">${esc(it.titulo)}</span><span class="info">${[it.ano, quantos(it)].filter(Boolean).join(" · ")}</span></a>`;
+  return `${abre(it, "", link(it), tirar)} title="${esc(it.titulo)}">
+    <span class="capa">${capaDe(it) ? foto(capaDe(it)) : capaTexto(it.titulo)}${seloParte(it)}${bib.terminou(it) ? `<span class="visto" title="Visto">${icone("certo")}</span>` : ""}${barra(f)}${xis(tirar)}</span>
+    <span class="nome">${esc(it.titulo)}</span><span class="info">${[it.ano, quantos(it)].filter(Boolean).join(" · ")}</span>${fecha(tirar)}`;
 }
 /** "1h 32min restantes", a duração de quem ainda não começou, ou "". */
 const falta = (v) => { const f = bib.fracao(v), d = bib.tamanho(v); return !d ? "" : f > 0 && f < 1 ? duracao(Math.max(1, Math.round((d * (1 - f)) / 60))) + " restantes" : duracao(Math.max(1, Math.round(d / 60))); };
 const codigoDe = (v) => v.sub.replace(":", " ");
-/** Quadro deitado das fileiras. video: só em "Continuar assistindo", onde o clique já toca. tirar: a fileira está sendo editada. */
-function cartaoLargo({ item: it, video }, tirar) {
-  const v = video || bib.retomar(it), f = bib.fracao(v), serie = it.tipo === "serie", img = fundoDe(it) || fotoDe(v), meio = f > 0 && f < 1;
-  const info = serie ? (video || meio ? [codigoDe(v), falta(v)] : [it.ano, quantos(it)]) : meio ? [v.sub, falta(v)] : [it.ano, falta(v)];
-  const abre = tirar ? `<button class="cartao largo tirar" data-acao="tirar" data-fila-de="${tirar}" data-id="${esc(it.id)}" aria-label="Tirar ${esc(it.titulo)} desta fileira"` : `<a class="cartao largo" href="${video ? endereco(v) : link(it)}" data-id="${esc(it.id)}" ${video ? `data-chave="${esc(v.chave)}"` : ""}`;
-  return `${abre} title="${video && !tirar ? "Continuar " : ""}${esc(it.titulo)}">
-    <span class="capa">${img ? foto(img) + nomeGrande(it, "span") : capaTexto(it.titulo)}${seloParte(it)}${bib.terminou(it) ? `<span class="visto" title="Visto">${icone("certo")}</span>` : ""}${barra(f)}${tirar ? `<span class="xis">${icone("fechar")}</span>` : ""}</span>
-    <span class="nome">${esc(it.titulo)}</span><span class="info">${info.filter(Boolean).map(esc).join(" · ")}</span></${tirar ? "button" : "a"}>`;
+/** Quadro deitado de "Continuar assistindo": o clique já toca. */
+function cartaoLargo({ item: it, video: v }, tirar) {
+  const img = fundoDe(it) || fotoDe(v);
+  return `${abre(it, "largo", endereco(v), tirar)} data-chave="${esc(v.chave)}" title="${tirar ? "" : "Continuar "}${esc(it.titulo)}">
+    <span class="capa">${img ? foto(img) + nomeGrande(it, "span") : capaTexto(it.titulo)}${seloParte(it)}${barra(bib.fracao(v))}${xis(tirar)}</span>
+    <span class="nome">${esc(it.titulo)}</span><span class="info">${[codigoDe(v), falta(v)].filter(Boolean).map(esc).join(" · ")}</span>${fecha(tirar)}`;
 }
 let editando = "";
 /** Liga ou desliga a edição de uma fileira; sem nome, desliga. */
@@ -46,7 +47,7 @@ function fileira(id, titulo, itens, { tudo = "", edita = false } = {}) {
   if (!itens.length) { if (editando === id) editando = ""; return ""; }
   const sim = edita && editando === id;
   return `<section class="fileira${sim ? " editando" : ""}" data-fila="${esc(id)}"><header><h2>${esc(titulo)}</h2>${tudo ? `<a href="${tudo}">Ver tudo</a>` : ""}${sim ? `<span class="ajuda">Clique no que quer tirar.</span>` : ""}${edita ? `<button class="editar${sim ? " botao" : " redondo"}" data-acao="editar" data-fila-de="${id}" ${sim ? "" : `aria-label="Editar a fileira ${esc(titulo)}" title="Editar"`}>${sim ? "Pronto" : icone("lapis")}</button>` : ""}</header>
-    <div class="trilho">${itens.slice(0, 30).map((x) => cartaoLargo(x.item ? x : { item: x }, sim ? id : "")).join("")}</div>
+    <div class="trilho">${itens.slice(0, 30).map((x) => (x.item ? cartaoLargo : cartao)(x, sim ? id : "")).join("")}</div>
     <button class="seta esq" data-acao="rolar" data-n="-1" aria-label="Voltar" tabindex="-1">${icone("esq")}</button><button class="seta dir" data-acao="rolar" data-n="1" aria-label="Avançar" tabindex="-1">${icone("dir")}</button></section>`;
 }
 
@@ -108,7 +109,7 @@ export function grade(titulo, itens, { genero = "", ordem = "nome", rota = "", v
   return `<div class="pagina"><header class="cabeca"><h1>${esc(titulo)}</h1><span class="conta">${l.length}</span>${rota ? `<div class="filtros">
     ${gs.length ? `<select data-filtro="genero" aria-label="Gênero">${op("", "Todos os gêneros", genero)}${gs.map((g) => op(g, g, genero)).join("")}</select>` : ""}
     <select data-filtro="ordem" aria-label="Ordenar por">${op("nome", "De A a Z", ordem)}${op("novos", "Mais recentes no HD", ordem)}${op("ano", "Ano de lançamento", ordem)}${op("nota", "Melhores notas", ordem)}</select></div>` : ""}</header>
-    ${pronta.length ? `<div class="grade">${pronta.map(cartao).join("")}</div>` : `<p class="vazio">${esc(vazio)}</p>`}</div>${rodape()}`;
+    ${pronta.length ? `<div class="grade">${pronta.map((x) => cartao(x)).join("")}</div>` : `<p class="vazio">${esc(vazio)}</p>`}</div>${rodape()}`;
 }
 
 /* ---------- título ---------- */
