@@ -1,6 +1,8 @@
 /* Perfis: "Quem vai assistir?" e o editor de nome e avatar, no modelo do app de finanças
    (foto, personagem, emoji ou a inicial do nome, com a cor de fundo escolhida). */
 import { $, $$, esc, icone, aviso } from "./util.js";
+import { pegarImagem, personagens } from "./imagens.js";
+import { normalizar } from "./nomes.js";
 import { perfis, perfilAtual, usarPerfil, criarPerfil, excluirPerfil, salvarPerfis } from "./banco.js";
 
 const CORES = [["Rosa", "#ff375f"], ["Vermelho", "#e5342b"], ["Laranja", "#f08c00"], ["Amarelo", "#e0b000"], ["Verde", "#28a745"], ["Menta", "#00a89f"], ["Azul", "#0a84ff"], ["Índigo", "#5e5ce6"], ["Roxo", "#a54bd8"], ["Marrom", "#94764f"], ["Grafite", "#6c6c74"]];
@@ -42,8 +44,20 @@ export function escolher(obrigatorio = false) {
 }
 
 /* ---------- editar avatar: a mesma tela do app de finanças ---------- */
-let catalogo, relogio;
-const pegarCatalogo = () => catalogo ||= fetch("dados/personagens.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { catalogo = null; throw e; });
+let relogio;
+/** Sem internet, a busca olha só os personagens que vêm com o site. */
+async function buscarAqui(t) {
+  const c = await personagens(), q = normalizar(t), vistos = new Set();
+  const l = [...c.top, ...c.series.flatMap((x) => x.l)].filter((x) => normalizar(x.n).includes(q) && !vistos.has(x.u) && vistos.add(x.u)), a = c.series.find((x) => normalizar(`${x.t} ${x.original || ""}`).includes(q));
+  return { l, anime: a ? { t: a.t, l: a.l } : null };
+}
+/** Avatar que ficou só com o endereço da internet: guarda a cópia assim que der. */
+export async function guardarAvatares() {
+  for (const p of perfis.todos) {
+    const i = p.avatar?.img; if (!i?.src?.startsWith("https:")) continue;
+    try { const src = await miniatura(await pegarImagem(i.src), 0.18); if (p.avatar.img === i) { i.url ||= i.src; i.src = src; salvarPerfis(); botao(); } } catch { /* tenta de novo da próxima vez */ }
+  }
+}
 const op = (dados, dentro, nome = "", classe = "") => `<button type="button" class="av-op ${classe}" ${dados}><span class="av-img">${dentro}</span>${nome ? `<span class="av-nome">${esc(nome)}</span>` : ""}</button>`;
 const personagem = (x) => op(`data-img="${esc(x.u)}" data-nome="${esc(x.n)}" data-link="${esc(x.l || "")}" title="${esc(x.n)}"`, `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`, x.n);
 const grade = (l) => `<div class="av-grade">${l.map(personagem).join("")}</div>`;
@@ -88,8 +102,9 @@ function editar(p, obrigatorio) {
     if (t.length < 2) return dica(DICA);
     relogio = setTimeout(async () => {
       dica("Procurando…");
-      try { const x = await buscarAniList(t); if (vale()) { if (x.l.length || x.anime) achados((x.l.length ? grade(x.l) : "") + (x.anime ? `<h3 class="av-sub">Personagens de ${esc(x.anime.t)}</h3>${grade(x.anime.l)}` : "")); else dica("Nenhum personagem com esse nome."); } }
-      catch { if (vale()) dica("Não consegui falar com o AniList. Tente de novo daqui a pouco."); }
+      let x, so = "";
+      try { x = await buscarAniList(t); } catch { so = '<p class="av-dica">Sem o AniList agora: estes são os personagens que já vêm com o site.</p>'; x = await buscarAqui(t).catch(() => ({ l: [] })); }
+      if (vale()) { if (x.l.length || x.anime) achados(so + (x.l.length ? grade(x.l) : "") + (x.anime ? `<h3 class="av-sub">Personagens de ${esc(x.anime.t)}</h3>${grade(x.anime.l)}` : "")); else dica(so ? "Nenhum personagem guardado com esse nome. Com internet, a busca procura em todo o AniList." : "Nenhum personagem com esse nome."); }
     }, 450);
   };
   d.addEventListener("error", (e) => { if (e.target.matches?.(".av-op img")) e.target.closest(".av-op").hidden = true; }, { capture: true, signal: (d.fim = new AbortController()).signal });
@@ -100,7 +115,7 @@ function editar(p, obrigatorio) {
     const i = r.avatar.img; salvando = true;
     if (i && !i.src.startsWith("data:")) {       // guarda uma cópia, para aparecer sem internet
       $$("[data-e=pronto]", d).forEach((b) => { b.disabled = true; b.textContent = "Salvando…"; });
-      i.src = await fetch(i.src, { mode: "cors", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(8000) }).then((x) => { if (!x.ok) throw new Error(x.status); return x.blob(); }).then((x) => miniatura(x, 0.18)).catch(() => i.src);
+      i.src = await pegarImagem(i.src).then((x) => miniatura(x, 0.18)).catch(() => i.src);
       if (!d.open) return;                       // fechou sem esperar: não salva
       $$("[data-e=pronto]", d).forEach((b, n) => { b.disabled = false; b.textContent = n ? "Usar" : "Pronto"; });
     }
@@ -130,7 +145,7 @@ function editar(p, obrigatorio) {
   };
   verFoto(); dica(DICA); d.showModal(); $(".av-corpo", d).scrollTop = 0; previa();
   const g = $(".av-galeria", d);
-  pegarCatalogo().then((c) => { if (!g.isConnected) return; g.innerHTML = secao("Mais populares", grade(c.top)) + c.series.map((x) => secao(esc(x.t), grade(x.l))).join(""); marcar(); }).catch(() => { g.innerHTML = secao("Mais populares", '<p class="av-dica">Os personagens aparecem quando houver internet.</p>'); });
+  personagens().then((c) => { if (!g.isConnected) return; g.innerHTML = secao("Mais populares", grade(c.top)) + c.series.map((x) => secao(esc(x.t), grade(x.l))).join(""); marcar(); }).catch(() => { g.innerHTML = secao("Mais populares", '<p class="av-dica">Os personagens aparecem quando houver internet.</p>'); });
   if (novo || !r.nome) $("#e-nome", d).focus(); else $(".av-voltar", d).focus();
 }
 

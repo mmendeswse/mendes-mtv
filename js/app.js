@@ -177,7 +177,7 @@ function trabalho() {
   i.textContent = p ? `Buscando fichas: ${p.feito} de ${p.total}` : B.varrendo ? "Lendo a pasta…" : I.baixando && I.tem < I.total ? `Guardando imagens: ${I.tem} de ${I.total}` : `Tirando fotos dos vídeos: ${Q.feito} de ${Q.total}`;
 }
 /* Depois das fichas, guarda todas as imagens: da próxima vez o site abre igual, mesmo sem internet. */
-bib.eventos.addEventListener("completo", (e) => { guardarTudo(B.itens); tirarQuadros(e.detail); });
+bib.eventos.addEventListener("completo", (e) => { guardarTudo(B.itens); tirarQuadros(e.detail); if (pasta.pc) perfis.guardarAvatares(); });
 let relogio = 0;
 const andou = () => { relogio ||= setTimeout(() => { relogio = 0; trabalho(); if ($("#ajustes").open) estadoAjustes(); }, 200); };
 aoMudar(andou);
@@ -220,7 +220,7 @@ function abrirAjustes(foco) {
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
       ${pasta.pc ? `<p class="ajuda">AVI, DVD, ISO e som AC-3 ou DTS abrem sozinhos no <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a>, que precisa estar instalado.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
-    <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Se ele não tiver a imagem, o site tira uma foto do próprio vídeo. Depois disso, capas, fotos, sinopses e o ponto em que cada perfil parou ficam neste aparelho.</p></section>
+    <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Se ele não tiver a imagem, o site tira uma foto do próprio vídeo. Depois disso, capas, fotos, sinopses, a lista e o ponto em que cada perfil parou ficam neste aparelho${pasta.pc ? ", junto com os personagens dos avatares" : ""}.</p></section>
     ${instalacao()}
     <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda todos os perfis, com progresso, lista e idiomas, e as correções. A chave do TMDB não vai no arquivo.</p></section>
     <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho. O site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB. Se você procurar um personagem para o avatar, o que digitar vai para o AniList.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. MENDES MTV ${VERSAO}.</p></section></div>`;
@@ -231,7 +231,7 @@ function estadoAjustes() {
   const s = B.itens.filter((i) => i.tipo === "serie").length, sem = B.itens.filter((i) => !i.ficha).length;
   const falta = I.total - I.tem, ainda = plural(falta, "imagem", "imagens");
   $("#a-copia").textContent = !B.itens.length ? "Escolha a pasta para começar." : B.buscando ? "As imagens são guardadas depois das fichas." : I.baixando ? `Guardando imagens: ${I.tem} de ${I.total}. Deixe o site aberto até terminar.`
-    : !I.total ? "As capas ainda não foram buscadas." : !falta ? `Tudo guardado: ${plural(I.total, "imagem", "imagens")}. ${Q.tirando && Q.total ? `Tirando fotos dos vídeos sem imagem: ${Q.feito} de ${Q.total}.` : "Pode usar sem internet."}`
+    : !I.total || !B.itens.some((x) => x.ficha) ? "As capas e as sinopses ainda não foram buscadas. Cole a chave do TMDB e deixe o site buscar uma vez, com internet." : !falta ? `Tudo guardado: ${plural(I.total, "imagem", "imagens")}. ${Q.tirando && Q.total ? `Tirando fotos dos vídeos sem imagem: ${Q.feito} de ${Q.total}.` : "Pode usar sem internet."}`
     : I.parou === "espaco" ? `Faltou espaço no aparelho para ${ainda}. Libere espaço e abra o site de novo.` : `Falta guardar ${ainda}. Continua sozinho quando houver internet.`;
   $("#a-pasta").textContent = B.varrendo ? "Lendo a pasta…" : !B.itens.length ? "Nenhuma pasta escolhida." : `“${B.nome}”: ${plural(B.itens.length - s, "filme", "filmes")} e ${plural(s, "série", "séries")}, ${plural(B.arquivos.length, "vídeo", "vídeos")}.${B.buscando ? ` Buscando fichas: ${B.buscando.feito} de ${B.buscando.total}.` : ajustes.chave && sem ? ` ${plural(sem, "título", "títulos")} sem ficha.` : ""}`;
 }

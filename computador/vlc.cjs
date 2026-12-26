@@ -38,4 +38,4 @@ async function tocar(arquivo, { tempo = 0, legenda = null } = {}, aoAndar) {
   p.once("exit", () => { clearInterval(relogio); if (atual === p) atual = null; aoAndar({ ...ultimo, fim: true, trocado: !!p.trocado }); });
   return true;
 }
-module.exports = { achar, tocar };
+module.exports = { achar, tocar, tocando: () => !!atual };

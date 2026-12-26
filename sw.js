@@ -25,6 +25,7 @@ self.addEventListener("fetch", (e) => {
   if (r.method !== "GET") return;
   // o fetch() da página (js/imagens.js) vai direto à rede; aqui só entram as <img>
   if (u.hostname === "image.tmdb.org") { if (r.destination === "image") e.respondWith(imagem(e, r)); return; }
+  if (u.hostname === "s4.anilist.co" && location.protocol === "app:") { if (r.destination === "image") e.respondWith(imagem(e, r)); return; }   // só no programa
   if (u.origin === location.origin && u.pathname.startsWith(caminho("midia/"))) return;     // vídeos do HD, no programa de computador
   if (u.origin === location.origin && u.pathname.startsWith(caminho("quadro/"))) return e.respondWith(guarda.ler("imagens", u.pathname.slice(INICIO().length)).then((x) => guarda.resposta(x) || Response.error(), () => Response.error()));
   if (u.origin === location.origin && u.pathname.startsWith(INICIO())) e.respondWith(site(e, r, r.mode === "navigate" ? INICIO() : u.pathname));
@@ -33,7 +34,7 @@ async function imagem(e, r) {
   const k = guarda.chaveImagem(r.url), g = guarda.resposta(await guarda.ler("imagens", k).catch(() => null));
   if (g) return g;
   try {
-    const n = await fetch(r.url, { mode: "cors", credentials: "omit" });
+    const n = await fetch(r.url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
     if (n.ok && !k.startsWith("w92/")) e.waitUntil(guarda.gravar("imagens", k, n.clone()).catch(() => {}));
     return n;
   } catch { return Response.error(); }
