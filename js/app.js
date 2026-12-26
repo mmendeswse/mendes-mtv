@@ -39,7 +39,7 @@ function desenhar({ manter = false } = {}) {
   else if (r === "busca") html = busca(p || ""), nome = "Busca";
   else if (r === "titulo") { const it = achar(p); if (it) { html = telas.titulo(it, temporada, eps); nome = it.titulo; } else html = `<div class="pagina"><p class="vazio">Este título não está mais na pasta.</p><a class="botao" href="#/">Ir para o início</a></div>`; }
   else html = telas.inicio();
-  document.title = nome ? nome + " · MENDES MTV" : "MENDES MTV";
+  document.title = nome ? nome + " · Mendes MTV" : "Mendes MTV";
   tela.innerHTML = html; ambiente();
   for (const [k, x] of Object.entries(filas)) { const t = $(`[data-fila="${CSS.escape(k)}"] .trilho`, tela); if (t) t.scrollLeft = x; }
   if (!mesma) { const a = $(".episodios [data-atual]", tela); if (a) a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.firstElementChild.offsetLeft; }     // a fileira já abre no episódio de agora
@@ -223,7 +223,7 @@ function instalacao() {
   if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "";
   const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   if (/Android/.test(navigator.userAgent)) return tablet.convite;
-  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o MENDES MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>${pasta.temVLC() ? `<section><h3>Programa para Windows</h3><p>É este mesmo site instalado no computador. Ele toca o que o navegador não toca, como AVI, DVD, ISO, som AC-3 e DTS, e deixa escolher o áudio.</p><div class="acoes"><a class="botao" href="https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe">Baixar o instalador</a></div><p class="ajuda">Para levar perfis, lista e onde parou, baixe o backup aqui e restaure lá. No programa, cole a chave do TMDB uma vez.</p></section>${tablet.convite}` : ""}`;
+  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o Mendes MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>${pasta.temVLC() ? `<section><h3>Programa para Windows</h3><p>É este mesmo site instalado no computador. Ele toca o que o navegador não toca, como AVI, DVD, ISO, som AC-3 e DTS, e deixa escolher o áudio.</p><div class="acoes"><a class="botao" href="https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe">Baixar o instalador</a></div><p class="ajuda">Para levar perfis, lista e onde parou, baixe o backup aqui e restaure lá. No programa, cole a chave do TMDB uma vez.</p></section>${tablet.convite}` : ""}`;
 }
 
 /* ---------- ajustes ---------- */
