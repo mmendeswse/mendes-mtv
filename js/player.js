@@ -85,23 +85,26 @@ export async function tocar(v, { doInicio = false } = {}) {
 
 /* ---------- programa de computador: faixas e conversão ---------- */
 const grupoDe = (v) => [...v.item.chaves].sort()[0];
-/** Guarda o que há dentro do arquivo e escolhe o áudio: o que a pessoa já escolheu nesta série, ou o principal do arquivo. */
+/** Os áudios do arquivo e o que vai tocar: o que a pessoa já escolheu nesta série, ou o principal do arquivo. */
+export function faixasDeSom(v, info) {
+  const q = audios[grupoDe(v)], l = nomear(info.audios, v.item.ficha?.idioma, "Áudio"), igual = (x) => q && (q.idioma ? x.idioma === q.idioma : x.titulo === q.titulo);
+  return { audios: l, audio: l.find((x) => igual(x) && x.titulo === q.titulo) || l.find(igual) || l.find((x) => x.padrao) || l[0] || null };
+}
+/** Guarda o que há dentro do arquivo. */
 function conhecer(eu, info) {
   if (!info) return;
-  const f = eu.v.item.ficha, q = audios[grupoDe(eu.v)]; eu.info = info;
-  eu.audios = nomear(info.audios, f?.idioma, "Áudio");
-  const igual = (x) => q && (q.idioma ? x.idioma === q.idioma : x.titulo === q.titulo);
-  eu.audio = eu.audios.find((x) => igual(x) && x.titulo === q.titulo) || eu.audios.find(igual) || eu.audios.find((x) => x.padrao) || eu.audios[0] || null;
+  eu.info = info; Object.assign(eu, faixasDeSom(eu.v, info));
   eu.faixas.push(...nomear(info.legendas, "", "Legenda").map((l) => ({ rotulo: l.rotulo + (l.forcada ? " (forçada)" : "") + " · do vídeo", idioma: l.idioma, dentro: l.i, imagem: l.imagem })));
   audioNaTela();
 }
 function audioNaTela() { const b = $(".p-audio", caixa()); b.hidden = a.audios.length < 2; b.textContent = "Áudio: " + (a.audio?.rotulo || ""); }
 const DIRETO = /^(aac|mp3|opus|vorbis|flac)$/;
-const tocaDireto = ({ info, audio, audios: l }) => /mp4|matroska/.test(info.formato) && entende(info.video) && (!audio || (audio === l[0] && DIRETO.test(audio.codec)));
+export const tocaDireto = ({ info, audio, audios: l }) => /mp4|matroska/.test(info.formato) && entende(info.video) && (!audio || (audio === l[0] && DIRETO.test(audio.codec)));
+export const podeCopiar = (info) => entende(info.video) && !/avi/.test(info.formato);
 function ligar(eu, op, t) {
   const { video, info } = eu, parado = video.paused && !!video.currentSrc && !video.ended, antes = eu.conv?.op || {}; eu.conv?.fechar(); if (eu.url) URL.revokeObjectURL(eu.url);
   $(".girando", caixa()).hidden = false; $(".p-painel", caixa()).hidden = true;
-  eu.conv = converter(video, eu.v.arquivo.caminho, info, { copiar: entende(info.video) && !/avi/.test(info.formato), queimar: null, ...antes, audio: eu.audio?.i ?? null, ...op }, t, () => { if (a === eu) falhou("formato"); });
+  eu.conv = converter(video, eu.v.arquivo.caminho, info, { copiar: podeCopiar(info), queimar: null, ...antes, audio: eu.audio?.i ?? null, ...op }, t, () => { if (a === eu) falhou("formato"); });
   eu.url = eu.conv.url; if (!parado) video.play().catch(() => {});
 }
 function usarAudio(x) {

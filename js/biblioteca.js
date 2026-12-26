@@ -67,8 +67,8 @@ function vestir(it) {
   it.busca = normalizar([it.titulo, ...it.outros, it.info.titulo, ...(f?.elenco || []).slice(0, 6).map((c) => c.nome), ...(f?.por || [])].join(" "));
   it.sinopse = s.sinopse || s2.sinopse; it.sinopseReserva = !s.sinopse && !!s2.sinopse; it.slogan = s.slogan;
   it.poster = v.poster || it.automatico.poster;
-const automatico = logoDe(f, T, T !== ajustes.titulos || !!v.titulo, it.titulo);
-  it.automatico.logo = automatico; it.logo = v.logo === "nenhum" ? "" : v.logo || automatico; it.fundo = f?.fundo || "";
+  const automatico = logoDe(f, T, T !== ajustes.titulos || !!v.titulo, it.titulo);
+  it.automatico.logo = automatico; it.logo = v.logo === "nenhum" ? "" : v.logo || automatico; it.fundo = f?.fundo || ""; it.estudio = f?.estudio || "";
   it.ano = f?.ano || it.info.ano; it.nota = f?.nota || 0; it.minutos = f?.minutos || 0; it.generos = f?.generos || []; it.classificacao = f?.classificacao || "";
   it.colecao = it.tipo === "filme" ? sequencia(f) : null;
   if (it.tipo === "serie") montarEpisodios(it); else montarFilme(it);
@@ -172,8 +172,8 @@ function faltaColecao(f, info, tudo) {
   const c = B.fichas.get("colecao:" + f.colecao);
   return !c || ((tudo || !c.partes.some((p) => p.id === f.id)) && Date.now() - c.em > (tudo ? DIA : 7 * DIA));
 }
-/** Ficha sem a lista de logos: pede uma vez. */
-const faltaLogos = (f) => !!f.id && f.logos === undefined;
+/** Ficha sem a lista de logos ou sem o estúdio: pede uma vez. */
+const faltaLogos = (f) => !!f.id && (f.logos === undefined || f.estudio === undefined);
 /** Ficha antiga, sem o idioma, de uma pasta com o nome em português: precisa dele para escolher o nome. */
 const faltaIdioma = (f, info) => !!f.id && f.idioma === undefined && f.pt.titulo !== f.en.titulo && nomeBrasileiro(f, [info.titulo]);
 const colecoes = new Map();                          // dois filmes da mesma coleção não a pedem duas vezes
@@ -220,7 +220,8 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
     if (f.colecao === undefined) f = { ...f, colecao: await tmdb.colecaoDe(f.id) };
     if (faltaColecao(f, g.info, tudo)) await pegarColecao(f.colecao);
   }
-  if (faltaLogos(f)) f = { ...f, logos: await tmdb.logos(f.tipo || g.info.tipo, f.id) };
+  if (f.id && f.logos === undefined) f = { ...f, logos: await tmdb.logos(f.tipo || g.info.tipo, f.id) };
+  if (f.id && f.estudio === undefined) f = { ...f, estudio: await tmdb.estudioDe(f.tipo || g.info.tipo, f.id) };
   if (faltaIdioma(f, g.info)) f = { ...f, idioma: await tmdb.idiomaDe(f.tipo || g.info.tipo, f.id) };
   B.fichas.set(k, f); await banco.gravarFicha(k, f);
 }
@@ -252,6 +253,8 @@ export function marcar(videos, sim) {
   for (const v of videos) if (sim) progresso[v.chave] = { t: 0, d: progresso[v.chave]?.d || 0, v: true, q: Date.now() }; else delete progresso[v.chave];
   banco.salvarProgresso();
 }
+/** Duração em segundos: a do arquivo, se já tocou; senão a do TMDB. */
+export const tamanho = (v) => progresso[v.chave]?.d || (v.minutos || (v.item.tipo === "filme" && !v.parte ? v.item.minutos : 0) || 0) * 60;
 export const naLista = (it) => [...it.chaves].some((k) => lista[k]);
 export function alternarLista(it) {
   if (naLista(it)) for (const k of it.chaves) delete lista[k]; else lista[[...it.chaves][0]] = Date.now();

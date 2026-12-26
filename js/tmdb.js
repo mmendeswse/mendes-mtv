@@ -68,6 +68,7 @@ async function procurar(tipo, info) {
   return null;
 }
 
+const estudio = (d) => (d?.production_companies?.[0] || d?.networks?.[0])?.name || "";
 const lingua = (d) => ({ titulo: d.title || d.name || "", sinopse: d.overview || "", poster: d.poster_path || "", slogan: d.tagline || "" });
 export async function ficha(tipo, id) {
   const r = `/${rotaTipo(tipo)}/${id}`, cl = tipo === "serie" ? "content_ratings" : "release_dates";
@@ -85,9 +86,10 @@ export async function ficha(tipo, id) {
     classificacao: (br?.rating || br?.release_dates?.map((x) => x.certification).find(Boolean) || "").trim(),
     elenco: (pt.credits?.cast || []).slice(0, 12).map((c) => ({ nome: c.name, papel: c.character || "", foto: c.profile_path || "" })),
     por: tipo === "serie" ? (pt.created_by || []).map((c) => c.name) : (pt.credits?.crew || []).filter((c) => c.job === "Director").map((c) => c.name),
-    temporadas: {}, ...(tipo === "filme" ? { colecao: pt.belongs_to_collection?.id || null } : {})
+    estudio: estudio(pt), temporadas: {}, ...(tipo === "filme" ? { colecao: pt.belongs_to_collection?.id || null } : {})
   };
 }
+export const estudioDe = async (tipo, id) => estudio(await pedir(`/${rotaTipo(tipo)}/${id}`, { language: "pt-BR" }));
 /** Só o idioma original, para fichas guardadas antes de o site precisar dele. */
 export const idiomaDe = async (tipo, id) => (await pedir(`/${rotaTipo(tipo)}/${id}`, { language: "pt-BR" }))?.original_language || "";
 /** As capas que o TMDB tem: primeiro as brasileiras, depois em português, inglês, idioma original e sem texto. */

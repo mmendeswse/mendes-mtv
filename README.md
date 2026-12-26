@@ -54,6 +54,11 @@ perfil tem a sua lista, o “Continuar assistindo”, os vistos e os idiomas. A 
 Com mais de um perfil, o site pergunta “Quem vai assistir?” ao abrir. Os perfis ficam neste aparelho e vão no backup;
 eles separam as listas, mas não têm senha.
 
+### Cartão com prévia
+
+Com o mouse parado sobre um quadro, ele cresce e mostra a imagem, o logo, o estúdio, o episódio, o tempo que falta e uma
+prévia do próprio vídeo, sem som até você ligar. A prévia não muda o ponto em que você parou.
+
 ### Sequências
 
 Filme que faz parte de uma sequência ganha um selo na capa, como **Parte 2 de 3**. Na página dele, **Ordem para assistir** mostra a

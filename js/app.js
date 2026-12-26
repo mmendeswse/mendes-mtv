@@ -3,6 +3,7 @@ import { ajustes, salvarAjustes, exportar, importar } from "./banco.js";
 import * as bib from "./biblioteca.js";
 import * as telas from "./telas.js";
 import * as player from "./player.js";
+import * as previa from "./previa.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as perfis from "./perfis.js";
@@ -21,7 +22,7 @@ let telaAtual = "", temporada = null, rolagens = {}, posDestaque = 0;
 function desenhar({ manter = false } = {}) {
   const [r, p, q] = rota(), chave = location.hash;
   if (r === "assistir") return assistir(p, q);
-  player.fechar(); player.sairDaTelaCheia();
+  player.fechar(); player.sairDaTelaCheia(); if (!manter) previa.fechar();
   const mesma = manter || telaAtual === chave, y = scrollY, filas = mesma ? Object.fromEntries($$("[data-fila]", tela).map((f) => [f.dataset.fila, $(".trilho", f).scrollLeft])) : {};
   if (!mesma) { rolagens[telaAtual] = rolagemAntes; temporada = null; }
   telaAtual = chave;
@@ -59,6 +60,7 @@ const achar = (id) => B.porId.get(id) || B.itens.find((i) => i.chaves.has(id));
 const video = (chave) => { for (const i of B.itens) { const v = i.videos.find((x) => x.chave === chave); if (v) return v; } };
 
 async function assistir(id, chave) {
+  previa.fechar();
   const v = video(chave);
   if (!v) { location.replace("#/"); return; }
   telaAtual = "";
@@ -75,6 +77,10 @@ async function liberar() {
   } catch { aviso("Clique em “Liberar a pasta” para o Chrome pedir a permissão."); }
   faixa(); return false;
 }
+
+/* ---------- prévia ---------- */
+previa.iniciar((d) => { const it = achar(d.id); return it && { it, v: (d.chave && it.videos.find((x) => x.chave === d.chave)) || bib.retomar(it) }; });
+previa.quandoFechar(() => { if (["", "lista"].includes(rota()[0])) desenhar({ manter: true }); });
 
 /* ---------- busca ---------- */
 function busca(texto) {
@@ -103,7 +109,7 @@ document.addEventListener("click", async (e) => {
     case "atualizar": if (await liberar()) atualizar(true); return;
     case "rolar": { const t = $(".trilho", b.parentNode); return t.scrollBy({ left: d.n * t.clientWidth * 0.85, behavior: "smooth" }); }
     case "destaque": return mudarDestaque(+d.n);
-    case "lista": bib.alternarLista(it); b.outerHTML = telas.botaoLista(it); return;
+    case "lista": bib.alternarLista(it); { const r = b.classList.contains("bola"); b.outerHTML = telas.botaoLista(it, r); if (r) previa.marcar(); return; }
     case "visto": { const vs = d.t === undefined ? it.videos : it.videos.filter((x) => x.temporada === +d.t); bib.marcar(vs, b.getAttribute("aria-pressed") !== "true"); if (d.t !== undefined) temporada = +d.t; return desenhar({ manter: true }); }
     case "visto-ep": temporada = v.temporada; bib.marcar([v], !bib.visto(v)); return desenhar({ manter: true });
     case "vlc": return player.abrirNoVLC(v);
@@ -170,7 +176,7 @@ bib.eventos.addEventListener("mudou", () => { if (rota()[0] !== "assistir") dese
 bib.eventos.addEventListener("varrendo", (e) => { const a = $("#andamento"); if (a) a.textContent = `${plural(e.detail, "vídeo encontrado", "vídeos encontrados")} até agora.`; });
 function redesenharSePuder(ja) {
   // as capas vão aparecendo, sem atrapalhar quem já está mexendo
-  if (rota()[0] === "assistir" || (!ja && (Date.now() - ultimo < 2500 || tela.contains(document.activeElement) || $(".trilho:hover")))) return false;
+  if (rota()[0] === "assistir" || previa.aberta() || (!ja && (Date.now() - ultimo < 2500 || tela.contains(document.activeElement) || $(".trilho:hover")))) return false;
   ultimo = Date.now(); desenhar({ manter: true }); return true;
 }
 bib.eventos.addEventListener("ficha", () => { if (Date.now() - ultimo >= 2500) { bib.montar(); redesenharSePuder(); } });

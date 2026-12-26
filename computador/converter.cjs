@@ -47,11 +47,11 @@ async function quadroChave(arquivo, i, t) {
   const tb = /#tb 0: (\d+)\/(\d+)/.exec(s), l = /^0,\s*-?\d+,\s*(-?\d+),/m.exec(s); if (!tb || !l) return null;
   return Math.max(0, (+l[1] * +tb[1]) / +tb[2]);
 }
-let vivo = null; const extras = new Set();
-const parar = () => { vivo?.kill("SIGKILL"); vivo = null; for (const p of extras) p.kill("SIGKILL"); };
+let vivo = null, vez = 0; const extras = new Set();
+const parar = () => { vez++; vivo?.kill("SIGKILL"); vivo = null; for (const p of extras) p.kill("SIGKILL"); };
 /** t: segundos; audio: número da faixa; copiar: 1 se a janela já entende a imagem; queimar: legenda em imagem para desenhar por cima. */
 async function tocar(arquivo, { t = 0, audio = null, copiar = false, queimar = null }) {
-  const { info, d } = await abrir(arquivo), v = info.video, args = ["-v", "error"]; let inicio = Math.max(0, t), entrada = null;
+  const minha = ++vez, { info, d } = await abrir(arquivo), v = info.video, args = ["-v", "error"]; let inicio = Math.max(0, t), entrada = null;
   if (queimar !== null || d) copiar = false;
   if (copiar) { const q = await quadroChave(arquivo, v.i, t); if (q === null) copiar = false; else inicio = Math.min(q, t); }
   if (d) { const o = dvd.ondeFica(d, t); inicio = o.t; entrada = dvd.lerDesde(d, o.byte); args.push("-probesize", "20M", "-analyzeduration", "10M", "-fflags", "+genpts", "-f", "mpeg", "-i", "pipe:0"); }
@@ -66,6 +66,7 @@ async function tocar(arquivo, { t = 0, audio = null, copiar = false, queimar = n
   }
   if (a) args.push("-map", faixa(a) + "?", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-af", "aresample=async=1:min_hard_comp=0.1");
   args.push("-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1", "-avoid_negative_ts", "make_zero", "-max_muxing_queue_size", "4096", "-f", "mp4", "-movflags", "empty_moov+default_base_moof+frag_keyframe+negative_cts_offsets", "pipe:1");
+  if (minha !== vez) { entrada?.destroy(); return new Response("", { status: 409 }); }       // já pediram outro vídeo enquanto este era preparado
   vivo?.kill("SIGKILL"); return entregar(vivo = rodar(args, entrada), { "content-type": "video/mp4", "x-inicio": String(inicio), "x-copia": copiar ? "1" : "" });
 }
 /** Legenda de texto de dentro do arquivo, em SRT. Chega aos poucos: o arquivo é lido inteiro. */

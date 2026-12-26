@@ -6,6 +6,7 @@ import { suportado, aceitaPasta, temVLC } from "./pasta.js";
 import * as bib from "./biblioteca.js";
 import { endereco } from "./player.js";
 import { quadro } from "./quadros.js";
+import { somLigado } from "./previa.js";
 const { B } = bib;
 
 const link = (it) => "#/titulo/" + encodeURIComponent(it.id);
@@ -28,7 +29,7 @@ export function cartao(it) {
 }
 function cartaoLargo({ item: it, video: v }) {
   const img = fotoDe(v);
-  return `<a class="cartao largo" href="${endereco(v)}" title="Continuar ${esc(it.titulo)}">
+  return `<a class="cartao largo" href="${endereco(v)}" data-id="${esc(it.id)}" data-chave="${esc(v.chave)}" title="Continuar ${esc(it.titulo)}">
     <span class="capa">${img ? foto(img) : capaTexto(it.titulo)}<span class="tocar">${icone("play")}</span>${barra(bib.fracao(v))}</span>
     <span class="nome">${esc(it.titulo)}</span><span class="info">${esc(it.tipo === "serie" ? `${v.sub} · ${v.titulo}` : v.sub || quantos(it))}</span></a>`;
 }
@@ -46,7 +47,20 @@ export function botaoAssistir(it) {
   const t = it.tipo === "serie" ? `${comecou ? "Continuar" : "Assistir"} ${v.sub}` : comecou ? "Continuar" : "Assistir";
   return `<a class="botao forte" href="${endereco(v)}">${icone("play")}${esc(t)}</a>`;
 }
-export const botaoLista = (it) => { const s = bib.naLista(it); return `<button class="botao" data-acao="lista" data-id="${esc(it.id)}" aria-pressed="${s}">${icone(s ? "certo" : "mais")}Minha lista</button>`; };
+/** redondo: só o sinal, como no cartão da prévia. */
+export const botaoLista = (it, redondo = false) => { const s = bib.naLista(it); if (redondo) return `<button class="botao bola" data-acao="lista" data-id="${esc(it.id)}" aria-pressed="${s}" aria-label="Minha lista" title="${s ? "Tirar da minha lista" : "Pôr na minha lista"}">${icone(s ? "certo" : "mais")}</button>`; return `<button class="botao" data-acao="lista" data-id="${esc(it.id)}" aria-pressed="${s}">${icone(s ? "certo" : "mais")}Minha lista</button>`; };
+
+/* ---------- cartão que cresce com o mouse (js/previa.js) ---------- */
+export function previa(it, v, destino) {
+  const serie = it.tipo === "serie", f = bib.fracao(v), comecou = f > 0 && f < 1, total = bib.tamanho(v), img = serie && !it.fundo ? fotoDe(v) : fundoDe(it) || fotoDe(v);
+  const linha = serie ? `<b>${esc(v.sub.replace(":", " "))}</b>${v.titulo ? ` “${esc(v.titulo)}”` : ""}` : [it.ano, ...it.generos.slice(0, 2)].filter(Boolean).map(esc).join(" · ") || esc(v.sub);
+  return `<div class="pv-tela"><a href="${esc(destino)}" tabindex="-1" aria-label="${esc(it.titulo)}">${img ? foto(img) : capaTexto(it.titulo)}</a>${it.estudio ? `<span class="pv-estudio">${esc(it.estudio)}</span>` : ""}${nomeGrande(it, "div")}
+      <div class="pv-meio"><button data-pv="re" aria-label="Voltar 10 segundos">${icone("re")}</button><button data-pv="play" aria-label="Tocar ou pausar a prévia">${icone("play")}</button><button data-pv="av" aria-label="Avançar 10 segundos">${icone("av")}</button></div>
+      <button class="pv-som" data-pv="som" aria-label="Som da prévia">${icone(somLigado() ? "som" : "mudo")}</button></div>
+    <div class="pv-texto">${linha ? `<p class="pv-linha">${linha}</p>` : ""}
+      ${comecou ? `<div class="pv-falta"><span class="pv-barra"><i style="width:${Math.max(3, f * 100)}%"></i></span><span>${duracao(Math.max(1, Math.round((total * (1 - f)) / 60)))} restantes</span></div>` : total ? `<p class="pv-falta">${duracao(Math.max(1, Math.round(total / 60)))}</p>` : ""}
+      <div class="pv-botoes"><a class="botao claro" href="${endereco(v)}">${icone("play")}${comecou ? "Continuar" : "Assistir"}</a><a class="botao" href="${link(it)}">${icone("info")}Mais informações</a>${botaoLista(it, true)}</div></div>`;
+}
 
 /* ---------- início ---------- */
 let destaques = [];
