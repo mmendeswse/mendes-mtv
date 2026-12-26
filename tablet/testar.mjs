@@ -84,12 +84,13 @@ async function ver(t, quem) {
   await ate(`async () => { const n = await mendes.numeros(); return n && n.imagens > 3 && n.sons > 5; }`); await dormir(1000); const n = await numeros(), x = await tempo(), h = [md()]; const t0 = Date.now(); await dormir(500);
   do h.push(md()); while (new Set(h).size === 1 && Date.now() - t0 < 12000);
   const parou = new Set(h).size === 1, s = Math.round((Date.now() - t0) / 1000), n2 = await numeros(); placar.push(`${quem}${t}:${parou ? "PARADA" : "anda"}(${s}s ${n?.imagens}>${n2?.imagens}i ${x.toFixed(1)}s)`);
-  if (parou || (s > 5)) { foto(`parada-${quem}-${t}`); console.log(`REGISTRO ${quem}${t}\n` + sh("logcat -d -v time").split("\n").filter((x) => /VLC|libvlc|Surface|BufferQueue|MediaCodec|CCodec|MTV|wm_|WindowManager|Choreo/.test(x) && !/looking for|no .* modules|removing module|probing|trying/.test(x)).slice(0, 260).map((x) => "LOG " + x.slice(6, 210)).join("\n")); console.log(sh("dumpsys SurfaceFlinger --list | grep -i -E 'mendes|Surface'")); }
+  if (parou) { foto(`parada-${quem}-${t}`); console.log(`REGISTRO ${quem}${t}\n` + sh("logcat -d -v time").split("\n").filter((x) => /VLC|libvlc|Surface|BufferQueue|BLAST|MTV|wm_|WindowManager|Choreo|gralloc|HWUI/.test(x) && !/Buffering|too late|CapabilitiesForType|control type/.test(x) && !/looking for|no .* modules|removing module|probing|trying/.test(x)).slice(0, 260).map((x) => "LOG " + x.slice(6, 210)).join("\n")); console.log(sh("dumpsys SurfaceFlinger --list | grep -i -E 'mendes|Surface'")); }
 }
-for (const antigo of [1, 1, 0, 0, 1, 0]) { const q = antigo ? "A" : "N";
-  await rodar(`() => { location.hash = "#/"; }`); await dormir(3000); await rodar(`() => Nativo.mandar(0, "antigo", ${antigo})`); await dormir(300);
-  await ver("Up", q); await rodar(`() => { ${el}.usarLegenda(3); }`); await dormir(3000); await rodar(`() => { ${el}.currentTime = 60; }`); await dormir(2500); await rodar(`() => { document.querySelector("[data-p=play]").click(); }`); await dormir(2400); sh("input keyevent BACK"); await dormir(2500);
-  await ver("Up", q); sh("input keyevent BACK"); await dormir(800); await ver("Heat", q); await ver("Disco", q); await rodar(`() => { ${el}.currentTime = 25; }`); await dormir(3000); await ver("Imagem", q); await ver("Dark", q);
+for (const antigo of [0, 0, 1, 0, 0, 1, 0, 0, 1, 0]) { const q = antigo ? "A" : "N"; try {
+  await rodar(`() => { location.hash = "#/"; }`); await dormir(2000); await rodar(`async () => { Nativo.mandar(0, "antigo", ${antigo}); const b = await import("/js/banco.js"); for (const k in b.progresso) delete b.progresso[k]; }`); await dormir(300);
+  await ver("Up", q); await rodar(`() => { ${el}.usarLegenda(3); }`); await dormir(1500); await rodar(`() => { ${el}.pause(); }`); await dormir(1200); sh("input keyevent BACK"); await dormir(800);
+  for (const t of ["Heat", "Disco", "Imagem", "Dark", "Disco", "Heat", "Imagem"]) { await ver(t, q); if (t === "Disco") { await rodar(`() => { const e = ${el}; if (e) e.currentTime = 25; }`); await dormir(3000); } }
+  } catch (e) { placar.push("ERRO " + String(e.message).slice(0, 200)); if (ws.readyState > 1) await ligar(false); }
   console.log("DIAG " + placar.splice(0).join(" "));
 }
 process.exit(1);
