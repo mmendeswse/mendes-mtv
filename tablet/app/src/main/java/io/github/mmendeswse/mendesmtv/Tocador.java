@@ -51,7 +51,7 @@ final class Tocador {
     void encerrar() { parar(); try { tela.unregisterReceiver(semFone); } catch (IllegalArgumentException e) { /* não estava ligado */ } fim.post(() -> { synchronized (this) { if (vlc != null) vlc.release(); vlc = null; } fim.getLooper().quitSafely(); disco.getLooper().quitSafely(); }); }
     private static Handler linha(String n) { HandlerThread t = new HandlerThread(n); t.start(); return new Handler(t.getLooper()); }
     private synchronized LibVLC motor() {
-        if (vlc == null) { ArrayList<String> o = new ArrayList<>(); o.add("--no-sub-autodetect-file"); o.add("--no-video-title-show"); o.add("-vv"); o.add("--audio-time-stretch"); vlc = new LibVLC(tela.getApplicationContext(), o); }
+        if (vlc == null) { ArrayList<String> o = new ArrayList<>(); o.add("--no-sub-autodetect-file"); o.add("--no-video-title-show"); o.add("--audio-time-stretch"); vlc = new LibVLC(tela.getApplicationContext(), o); }
         return vlc;
     }
     private ParcelFileDescriptor abrirArquivo(String c) throws IOException { return Dvd.eh(c) ? Dvd.abrir(tela, arq, c, disco) : arq.abrir(c); }
@@ -90,7 +90,7 @@ final class Tocador {
     }
     private void comecar(int id, ParcelFileDescriptor p, boolean dvd, double t, int audio, String idioma, int legenda, double ritmo, int volume, boolean parado) {
         aberto = p; IMedia m = new Media(motor(), p.getFileDescriptor());
-        m.setHWDecoderEnabled(hw, false); m.addOption(":file-caching=1000"); m.addOption(":fd-caching=1000");
+        m.setHWDecoderEnabled(true, false); m.addOption(":file-caching=1000"); m.addOption(":fd-caching=1000");
         if (t > 0 && !dvd) m.addOption(":start-time=" + t);
         if (parado) m.addOption(":start-paused");
         if (audio >= 0) m.addOption(":audio-track-id=" + audio); else if (idioma.matches("[a-z]{2,3}")) m.addOption(":audio-language=" + idioma);
@@ -124,9 +124,7 @@ final class Tocador {
         try { JSONObject i = descrever(m, dvd); if (i != null) i.put("tocando", x.getAudioTrack()); dizer(id, tipo, "d", Math.max(0, x.getLength()) / 1000.0, "info", i == null ? JSONObject.NULL : i); } catch (JSONException e) { Log.w("MTV", e); } finally { m.release(); }
     }
     void pausar() { if (mp != null && mp.isPlaying()) mp.pause(); }
-    private static boolean hw = true;
     void mandar(int id, String o, double n) {
-        if (o.equals("hw")) { hw = n > 0; return; }
         final MediaPlayer x = mp; if (x == null || id != vez) return;
         switch (o) {
             case "play": som.requestAudioFocus(foco); x.play(); break;
