@@ -58,8 +58,8 @@ function logoDe(f, T, exato, titulo) {
   if (exato) { const x = ["pt", "en", orig].filter(igual).map((y) => l.find((z) => z.l === y)).find(Boolean) || (igual("pt") || igual("en") || igual(orig) ? l.find((z) => !z.l) : null); return x?.c || ""; }
   return (ordem.map((x) => l.find((y) => y.l === x)).find(Boolean) || l[0])?.c || "";
 }
-/** Títulos cuja imagem de fundo no TMDB é ruim: a arte que entra nos quadros deitados. Ela já traz o nome escrito. pe: é um pôster. */
-const QUADROS = { "serie:45816": { c: "/kaSI0nm8iPwx17DGVhFoLOLIIHN.jpg" }, "serie:12161": { c: "/AgiEHkS9rJHiQmkfpdLpfEmW9b2.jpg", pe: true } };     // Da Cor do Pecado; Casseta & Planeta, Urgente!
+/** Títulos cuja imagem de fundo no TMDB é ruim: a arte que entra nos quadros deitados, com o nome já escrito nela ou com a marca do programa, que é um recorte do pôster. */
+const QUADROS = { "serie:45816": { c: "/kaSI0nm8iPwx17DGVhFoLOLIIHN.jpg" }, "serie:12161": { c: "/1OIkmo1stDvzX6JdKNFnUhDR2iX.jpg", marca: "/AgiEHkS9rJHiQmkfpdLpfEmW9b2.jpg" } };     // Da Cor do Pecado; Casseta & Planeta, Urgente!
 function vestir(it) {
   const f = it.ficha, T = it.lingua = linguaDe(it), v = [...it.chaves].map((k) => visuais[k]).find(Boolean) || {}, t = f?.[T === "pt" ? "pt" : "en"] || VAZIA, o = f?.[T === "pt" ? "en" : "pt"] || VAZIA;
   const s = f?.[ajustes.sinopses] || VAZIA, s2 = f?.[ajustes.sinopses === "pt" ? "en" : "pt"] || VAZIA;

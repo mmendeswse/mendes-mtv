@@ -33,8 +33,8 @@ export function cartao(it, tirar = "") {
 /** "1h 32min restantes", a duração de quem ainda não começou, ou "". */
 const falta = (v) => { const f = bib.fracao(v), d = bib.tamanho(v); return !d ? "" : f > 0 && f < 1 ? duracao(Math.max(1, Math.round((d * (1 - f)) / 60))) + " restantes" : duracao(Math.max(1, Math.round(d / 60))); };
 const codigoDe = (v) => v.sub.replace(":", " ");
-/** A imagem de um quadro deitado com o nome do título; um pôster aparece inteiro, sobre ele mesmo desfocado. */
-const arte = (it, img, tag) => { const q = it.quadro, u = q && imagem(q.c, q.pe ? "w500" : "w1280"); return !q ? [foto(img), nomeGrande(it, tag)] : [q.pe ? foto(u, "", 'class="borrado"') + foto(u, it.titulo, 'class="inteiro"') : foto(u, it.titulo), ""]; };
+/** A imagem de um quadro deitado e o nome do título sobre ela. */
+const arte = (it, img, tag) => { const q = it.quadro; return !q ? [foto(img), nomeGrande(it, tag)] : [foto(imagem(q.c, "w1280"), it.titulo) + (q.marca ? `<span class="marca">${foto(imagem(q.marca, "w500"))}</span>` : ""), ""]; };
 /** Quadro deitado de "Continuar assistindo": o clique já toca. */
 function cartaoLargo({ item: it, video: v }, tirar) {
   const img = fundoDe(it) || fotoDe(v);
@@ -115,19 +115,19 @@ export function grade(titulo, itens, { genero = "", ordem = "nome", rota = "", v
 }
 
 /* ---------- título ---------- */
-export function titulo(it, temporada) {
+/** eps: { busca, novos } da fileira de episódios. */
+export function titulo(it, temporada, eps = {}) {
   const serie = it.tipo === "serie", t = serie ? (it.temporadas.includes(temporada) ? temporada : bib.retomar(it).temporada) : null;
-  const eps = serie ? it.videos.filter((v) => v.temporada === t) : [], viu = serie ? eps.length && eps.every(bib.visto) : bib.terminou(it);
+  const viu = !serie && bib.terminou(it);
   return `<article class="ficha"><div class="fundo">${fundoDe(it) ? `<img src="${esc(fundoDe(it))}" alt="">` : ""}</div>
     <div class="topo"><div class="capa">${capaDe(it) ? foto(capaDe(it)) : capaTexto(it.titulo)}</div><div class="texto">
       ${nomeGrande(it, "h1")}${selos(it)}${it.generos.length ? `<p class="generos">${it.generos.map(esc).join(" · ")}</p>` : ""}
       ${it.slogan ? `<p class="slogan">${esc(it.slogan)}</p>` : ""}<p class="sinopse" ${it.sinopseReserva ? `lang="${ajustes.sinopses === "pt" ? "en" : "pt"}"` : ""}>${esc(it.sinopse || (it.ficha ? "O TMDB ainda não tem sinopse deste título." : ajustes.chave ? "Este título não foi encontrado no TMDB. Use “Corrigir título” para procurar pelo nome certo." : "Falta a sua chave do TMDB. Abra a engrenagem, no alto à direita, para ver onde pegar e onde colar."))}</p>
       <div class="acoes">${botaoAssistir(it)}${botaoLista(it)}
-        <button class="botao" data-acao="visto" data-id="${esc(it.id)}" ${serie ? `data-t="${t}"` : ""} aria-pressed="${!!viu}">${viu ? icone("certo") : ""}${serie ? (viu ? "Temporada vista" : "Marcar temporada como vista") : viu ? "Visto" : "Marcar como visto"}</button>
+        ${serie ? "" : `<button class="botao" data-acao="visto" data-id="${esc(it.id)}" aria-pressed="${viu}">${viu ? icone("certo") : ""}${viu ? "Visto" : "Marcar como visto"}</button>`}
         <button class="botao discreto" data-acao="corrigir" data-id="${esc(it.id)}">${icone("lapis")}Corrigir título</button></div>
       ${it.ficha?.por?.length ? `<p class="equipe"><span>${serie ? "Criação" : "Direção"}</span> ${it.ficha.por.map(esc).join(", ")}</p>` : ""}</div></div>
-    ${serie ? `<section class="episodios"><header><h2>Episódios</h2>${it.temporadas.length > 1 ? `<select data-temporada aria-label="Temporada">${it.temporadas.map((n) => `<option value="${n}" ${n === t ? "selected" : ""}>${bib.nomeTemporada(n)}</option>`).join("")}</select>` : `<span class="conta">${bib.nomeTemporada(t)}</span>`}</header>
-      <ol>${eps.map(episodio).join("")}</ol></section>` : `<section class="arquivos"><h2>${it.videos.length > 1 ? "Arquivos" : "Arquivo"}</h2>${it.videos.map((v) => linhaArquivo(v, it.videos.length > 1)).join("")}</section>`}
+    ${serie ? episodios(it, t, eps) : `<section class="arquivos"><h2>${it.videos.length > 1 ? "Arquivos" : "Arquivo"}</h2>${it.videos.map((v) => linhaArquivo(v, it.videos.length > 1)).join("")}</section>`}
     ${sequencia(it)}
     ${it.ficha?.elenco?.length ? `<section class="elenco"><h2>Elenco</h2><div class="trilho">${it.ficha.elenco.map((c) => `<figure>${c.foto ? foto(imagem(c.foto, "w185")) : `<span class="semfoto">${esc(c.nome[0] || "")}</span>`}<figcaption><b>${esc(c.nome)}</b><span>${esc(c.papel)}</span></figcaption></figure>`).join("")}</div></section>` : ""}
   </article>${rodape()}`;
@@ -146,11 +146,29 @@ const opcoesArquivo = (v) => !temVLC() ? "" : `<button class="mini" data-acao="v
 function linhaArquivo(v, varios) {
   return `<div class="linha">${varios ? `<a class="mini" href="${endereco(v)}">${icone("play")}${esc(v.sub || "Assistir")}</a>` : ""}<span class="arquivo">${esc(v.arquivo.caminho.split("/").join(" › "))}</span>${opcoesArquivo(v)}</div>`;
 }
-function episodio(v) {
-  const f = bib.fracao(v), viu = bib.visto(v);
-  return `<li class="${viu ? "viu" : ""}"><a class="quadro" href="${endereco(v)}" aria-label="Assistir ${esc(v.titulo)}">${fotoDe(v) ? foto(fotoDe(v)) : `<span class="numero">${esc(v.numero || "•")}</span>`}<span class="tocar">${icone("play")}</span>${barra(f)}</a>
-    <div><h3><a href="${endereco(v)}">${v.numero ? `<span>${esc(v.numero)}.</span> ` : ""}${esc(v.titulo)}</a>${v.minutos ? `<small>${duracao(v.minutos)}</small>` : ""}</h3>${v.sinopse ? `<p>${esc(v.sinopse)}</p>` : ""}
-    <div class="opcoes"><button class="mini" data-acao="visto-ep" data-chave="${esc(v.chave)}" aria-pressed="${viu}">${icone("certo")}${viu ? "Visto" : "Marcar como visto"}</button>${opcoesArquivo(v)}</div></div></li>`;
+function episodios(it, t, { busca = "", novos = false }) {
+  const eps = it.videos.filter((v) => v.temporada === t), viu = eps.every(bib.visto), varias = it.temporadas.length > 1, ordem = novos ? "Mais novos" : "Mais antigos";
+  return `<section class="episodios" data-fila="${esc(`ep-${it.id}-${t}-${novos}`)}"><header>${varias ? `<h2 class="so-leitor">Episódios</h2><span class="qual-temporada"><select data-temporada aria-label="Temporada">${it.temporadas.map((n) => `<option value="${n}" ${n === t ? "selected" : ""}>${bib.nomeTemporada(n)}</option>`).join("")}</select>${icone("dir")}</span>` : `<h2>${bib.nomeTemporada(t)}</h2>`}
+    <div class="ferramentas"><label class="procura">${icone("busca")}<input type="search" id="busca-ep" data-id="${esc(it.id)}" data-t="${t}" value="${esc(busca)}" placeholder="Buscar episódios" aria-label="Buscar episódios" autocomplete="off"></label>
+      <button class="botao" data-acao="ordem-ep" title="Mudar a ordem dos episódios" aria-label="Ordem: ${ordem.toLowerCase()} primeiro">${icone("ordem")}${ordem}</button>
+      <button class="botao" data-acao="visto" data-id="${esc(it.id)}" data-t="${t}" aria-pressed="${viu}" title="${viu ? "Desmarcar a temporada" : "Marcar a temporada toda"}">${icone(viu ? "certo" : "olho")}${viu ? "Temporada vista" : "Marcar como visto"}</button></div></header>
+    <div class="trilhos${eps.length > 3 ? " anda" : ""}"><ol class="trilho">${listaDeEpisodios(it, t, { busca, novos })}</ol>
+      <button class="seta esq" data-acao="rolar" data-n="-1" aria-label="Voltar" tabindex="-1">${icone("esq")}</button><button class="seta dir" data-acao="rolar" data-n="1" aria-label="Avançar" tabindex="-1">${icone("dir")}</button></div></section>`;
+}
+const chato = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Os quadros da temporada; com uma busca, os de todas as temporadas que combinam com ela (nome, sinopse ou número). */
+export function listaDeEpisodios(it, t, { busca = "", novos = false } = {}) {
+  const q = chato(busca.trim()), num = /^(?:e|ep|episodio)?\s*(\d+)$/.exec(q)?.[1], atual = bib.retomar(it);
+  const l = it.videos.filter((v) => (q ? (num && +num === v.episodio) || chato(v.titulo).includes(q) || (!num && chato(v.sinopse || "").includes(q)) : v.temporada === t));
+  if (novos) l.reverse();
+  return l.map((v) => episodio(v, v === atual, q && it.temporadas.length > 1)).join("") || `<li class="nenhum">Nenhum episódio com “${esc(busca.trim())}”.</li>`;
+}
+function episodio(v, atual, comTemporada) {
+  const viu = bib.visto(v), k = esc(v.chave), min = Math.round(bib.tamanho(v) / 60), n = v.numero ? "E" + v.numero : "", selo = comTemporada ? [`T${v.temporada}`, n].filter(Boolean).join(" ") : n;
+  return `<li class="${viu ? "viu" : ""}" ${atual ? "data-atual" : ""}><div class="quadro"><a href="${endereco(v)}" aria-label="Assistir ${esc([selo, v.titulo].filter(Boolean).join(", "))}">${fotoDe(v) ? foto(fotoDe(v)) : `<span class="numero">${esc(v.numero || "•")}</span>`}<span class="tocar">${icone("play")}</span></a>
+      ${selo ? `<span class="selo-ep">${esc(selo)}</span>` : ""}<button class="olho" data-acao="visto-ep" data-chave="${k}" aria-pressed="${viu}" aria-label="Marcar ${esc(v.titulo)} como visto" title="${viu ? "Visto. Clique para desmarcar" : "Marcar como visto"}">${icone("olho")}</button>
+      ${temVLC() ? `<span class="opcoes"><button data-acao="vlc" data-chave="${k}" aria-label="Abrir no VLC" title="Abrir no VLC">${icone("fora")}</button><button data-acao="copiar" data-chave="${k}" aria-label="Copiar caminho" title="Copiar caminho">${icone("copiar")}</button></span>` : ""}${min ? `<span class="tempo">${duracao(min)}</span>` : ""}${barra(bib.fracao(v))}</div>
+    <h3><a href="${endereco(v)}" title="${esc(v.titulo)}">${esc(v.titulo)}</a></h3>${v.sinopse ? `<p title="${esc(v.sinopse)}">${esc(v.sinopse)}</p>` : ""}</li>`;
 }
 
 /* ---------- começo ---------- */

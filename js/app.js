@@ -17,14 +17,14 @@ $("#barra .redondo").innerHTML = icone("ajustes");
 
 /* ---------- endereços ---------- */
 const rota = () => location.hash.replace(/^#\/?/, "").split("/").map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
-let telaAtual = "", temporada = null, rolagens = {}, posDestaque = 0;
+let telaAtual = "", temporada = null, eps = { busca: "", novos: false }, rolagens = {}, posDestaque = 0;
 
 function desenhar({ manter = false } = {}) {
   const [r, p, q] = rota(), chave = location.hash;
   if (r === "assistir") return assistir(p, q);
   player.fechar(); player.sairDaTelaCheia(); if (!manter) previa.fechar();
   const mesma = manter || telaAtual === chave, y = scrollY, filas = mesma ? Object.fromEntries($$("[data-fila]", tela).map((f) => [f.dataset.fila, $(".trilho", f).scrollLeft])) : {};
-  if (!mesma) { telas.editar(); rolagens[telaAtual] = rolagemAntes; temporada = null; }
+  if (!mesma) { telas.editar(); rolagens[telaAtual] = rolagemAntes; temporada = null; eps.busca = ""; }
   telaAtual = chave;
   $$("#menu a").forEach((a) => { if (a.getAttribute("href") === (r ? "#/" + r : "#/")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (r !== "busca" && document.activeElement !== $("#busca")) $("#busca").value = "";
@@ -36,11 +36,12 @@ function desenhar({ manter = false } = {}) {
   else if (r === "anime") html = telas.grade(nome = "Anime", bib.daSecao("anime"), { ...f, vazio: "Nenhum anime ou desenho por aqui. Para trazer um título, abra a página dele e use “Corrigir título”." });
   else if (r === "lista") html = telas.grade(nome = "Minha Lista", bib.minhaLista(), { ordem: "nome", vazio: "Sua lista está vazia. Abra um título e aperte “Minha Lista” para guardar aqui." });
   else if (r === "busca") html = busca(p || ""), nome = "Busca";
-  else if (r === "titulo") { const it = achar(p); if (it) { html = telas.titulo(it, temporada); nome = it.titulo; } else html = `<div class="pagina"><p class="vazio">Este título não está mais na pasta.</p><a class="botao" href="#/">Ir para o início</a></div>`; }
+  else if (r === "titulo") { const it = achar(p); if (it) { html = telas.titulo(it, temporada, eps); nome = it.titulo; } else html = `<div class="pagina"><p class="vazio">Este título não está mais na pasta.</p><a class="botao" href="#/">Ir para o início</a></div>`; }
   else html = telas.inicio();
   document.title = nome ? nome + " · MENDES MTV" : "MENDES MTV";
   tela.innerHTML = html; ambiente();
   for (const [k, x] of Object.entries(filas)) { const t = $(`[data-fila="${CSS.escape(k)}"] .trilho`, tela); if (t) t.scrollLeft = x; }
+  if (!mesma) { const a = $(".episodios [data-atual]", tela); if (a) a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.firstElementChild.offsetLeft; }     // a fileira já abre no episódio de agora
   scrollTo(0, mesma ? y : voltando ? rolagens[chave] || 0 : 0); voltando = false;
 }
 /** A página inteira pega a cor da imagem do título em destaque. */
@@ -113,8 +114,9 @@ document.addEventListener("click", async (e) => {
     case "tirar": if (d.filaDe === "lista") bib.alternarLista(it); else { bib.tirarDoContinuar(it); aviso("Tirado da fileira. O ponto em que você parou continua guardado."); } return desenhar({ manter: true });
     case "destaque": return mudarDestaque(+d.n);
     case "lista": bib.alternarLista(it); { const r = b.classList.contains("bola"); b.outerHTML = telas.botaoLista(it, r); if (r) previa.marcar(); return; }
-    case "visto": { const vs = d.t === undefined ? it.videos : it.videos.filter((x) => x.temporada === +d.t); bib.marcar(vs, b.getAttribute("aria-pressed") !== "true"); if (d.t !== undefined) temporada = +d.t; return desenhar({ manter: true }); }
-    case "visto-ep": temporada = v.temporada; bib.marcar([v], !bib.visto(v)); return desenhar({ manter: true });
+    case "visto": { const vs = d.t === undefined ? it.videos : it.videos.filter((x) => x.temporada === +d.t); bib.marcar(vs, b.getAttribute("aria-pressed") !== "true"); if (d.t !== undefined) temporada = +d.t; desenhar({ manter: true }); return $(`[data-acao=visto]`)?.focus({ preventScroll: true }); }
+    case "visto-ep": if (!eps.busca) temporada = v.temporada; else temporada = +$("#busca-ep").dataset.t; bib.marcar([v], !bib.visto(v)); desenhar({ manter: true }); return $(`.olho[data-chave="${CSS.escape(d.chave)}"]`)?.focus({ preventScroll: true });
+    case "ordem-ep": temporada = +$("#busca-ep").dataset.t; eps.novos = !eps.novos; desenhar({ manter: true }); return $("[data-acao=ordem-ep]").focus({ preventScroll: true });
     case "vlc": return player.abrirNoVLC(v);
     case "copiar": return player.copiarCaminho(v);
     case "corrigir": return corrigir(it);
@@ -123,7 +125,11 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("change", (e) => {
   const s = e.target;
   if (s.dataset.filtro) { const r = rota()[0]; (filtros[r] ||= {})[s.dataset.filtro] = s.value; desenhar({ manter: true }); $(`[data-filtro=${s.dataset.filtro}]`)?.focus(); }
-  else if ("temporada" in s.dataset) { temporada = +s.value; desenhar({ manter: true }); $("[data-temporada]")?.focus(); }
+  else if ("temporada" in s.dataset) { temporada = +s.value; eps.busca = ""; desenhar({ manter: true }); $("[data-temporada]")?.focus(); }
+});
+tela.addEventListener("input", (e) => {
+  const s = e.target; if (s.id !== "busca-ep") return;
+  eps.busca = s.value; const l = $(".episodios .trilho"); l.innerHTML = telas.listaDeEpisodios(achar(s.dataset.id), +s.dataset.t, eps); l.scrollLeft = 0;
 });
 // imagem que não carrega (sem internet) dá lugar ao nome
 document.addEventListener("error", (e) => {

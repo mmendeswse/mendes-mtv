@@ -84,7 +84,7 @@ export function converter(video, caminho, info, op, inicio, aoFalhar) {
 
 /* ---------- nomes das faixas ---------- */
 const CURTO = { por: "pt", pob: "pt", ptb: "pt", eng: "en", jpn: "ja", spa: "es", fre: "fr", fra: "fr", ger: "de", deu: "de", ita: "it", kor: "ko", chi: "zh", zho: "zh", rus: "ru", ara: "ar", dut: "nl", nld: "nl", swe: "sv", dan: "da", nor: "no", fin: "fi", pol: "pl", tur: "tr", hin: "hi", cze: "cs", ces: "cs", gre: "el", ell: "el", rum: "ro", ron: "ro", hun: "hu", heb: "he", tha: "th", ukr: "uk" };
-export const idiomaDe = (f) => CURTO[f.idioma] || f.idioma || (/portugu|dublad|brasil|\bpt[- ]?br\b/i.test(f.titulo) ? "pt" : /japan|japon/i.test(f.titulo) ? "ja" : /engl|ingl/i.test(f.titulo) ? "en" : "");
+export const idiomaDe = (f) => CURTO[f.idioma] || f.idioma?.split("-")[0].toLowerCase() || (/portugu|dublad|brasil|\bpt[- ]?br\b/i.test(f.titulo) ? "pt" : /japan|japon/i.test(f.titulo) ? "ja" : /engl|ingl/i.test(f.titulo) ? "en" : "");
 const nomeIdioma = (c) => { try { const n = new Intl.DisplayNames("pt-BR", { type: "language" }).of(c); return n && n !== c ? n[0].toUpperCase() + n.slice(1) : ""; } catch { return ""; } };
 export function nomear(faixas, original, prefixo) {
   const l = faixas.map((f, n) => { const c = idiomaDe(f), i = nomeIdioma(c); return { ...f, idioma: c, rotulo: (i || f.titulo || `${prefixo} ${n + 1}`) + (original && c === original ? " (original)" : "") }; });
