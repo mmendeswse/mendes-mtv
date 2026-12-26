@@ -22,6 +22,15 @@ try {
   }
   assert.equal(await rodar(`() => document.querySelector(".p-audio").textContent`), "Áudio: Japonês"); await ate(`() => /Olá/.test(document.querySelector(".falas").textContent)`);
   await rodar(`() => { document.querySelector(".p-audio").click(); [...document.querySelectorAll('[data-p=audio]')].find((x) => /Português/.test(x.textContent)).click(); }`); await ate(tocando(32)); assert.equal(await rodar(`() => document.querySelector(".p-audio").textContent`), "Áudio: Português");
+  // mouse parado em cima do quadro: a prévia toca sozinha, mesmo com os efeitos de animação do Windows desligados
+  const mandar = (method, params) => ws.send(JSON.stringify({ id: ++c, method, params })), rato = (x, y) => mandar("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  mandar("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }); await rodar(`() => { location.hash = "#/"; }`);
+  for (const [fila, n] of [["novos", "Antigo"], ["novos", "Novo"], ["continuar", "Continuar Dragão é 100% #1"]]) {
+    rato(5, 5); await ate(`() => !document.querySelector("#previa")`); const q = `document.querySelector('[data-fila=${fila}] .cartao[title=${JSON.stringify(n)}] .capa')`;
+    await ate(`() => !!${q}`); await rodar(`() => ${q}.scrollIntoView({ block: "center", behavior: "instant" })`); await dormir(600);
+    const [x, y] = await rodar(`() => { const r = ${q}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }`); rato(x - 3, y); rato(x, y);
+    await ate(`() => { const v = document.querySelector("#previa.pronta video"); return !!v && v.videoWidth > 0 && !v.paused && v.currentTime > 0 && v.getVideoPlaybackQuality().totalVideoFrames > 20; }`); console.log("prévia com o mouse:", n);
+  }
   console.log("ok: tocou tudo dentro do programa e trocou o áudio");
 } finally { p.kill(); }
 process.exit(0);

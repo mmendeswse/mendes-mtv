@@ -11,7 +11,6 @@ import * as telas from "./telas.js";
 let a = null, espera = 0, saida = 0, comSom = false, aoFechar = () => {};      // a: { el, de, v, video, conv, mudou }
 export const quandoFechar = (f) => { aoFechar = f; };
 export const aberta = () => !!a;
-const parado = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function fechar() {
   clearTimeout(espera); clearTimeout(saida); espera = saida = 0;
@@ -33,30 +32,45 @@ function abrir(card, it, v) {
   el.style.transformOrigin = `${r.left + r.width / 2 - x}px ${r.top + r.height / 2 - y}px`; el.style.setProperty("--de", Math.min(0.9, r.width / w));
   const eu = a = { el, de: card, v, video: null, conv: null, mudou: false, relogio: 0 };
   el.addEventListener("click", (e) => { const b = e.target.closest("[data-pv]"); if (b) { e.preventDefault(); comando(b.dataset.pv); } });
-  if (!parado()) eu.relogio = setTimeout(() => tocar(eu), 500);
+  eu.relogio = setTimeout(() => tocar(eu), 250);
 }
 
 async function tocar(eu) {
   if (eu.video) return;
   const { v, el } = eu, video = eu.video = document.createElement("video"), ainda = () => a === eu;
+  let modos = [], modo = "";
   const semVideo = () => { if (!ainda()) return; eu.conv?.fechar(); eu.conv = null; video.remove(); el.classList.remove("tocando", "pronta"); el.classList.add("sem"); };      // fica só a imagem
+  // a janela pode recusar o arquivo, ou a imagem copiada dele: tenta o jeito seguinte antes de desistir
+  const falhou = () => { if (ainda()) proximo(); };
   const estado = () => { el.classList.toggle("parada", video.paused); const b = $("[data-pv=play]", el); b.innerHTML = icone(video.paused ? "play" : "pausa"); };
   const ponto = (d) => { const f = bib.fracao(v), t = f > 0 && f < 1 ? f * d : 0; return t > 5 && t < d - 20 ? t : d > 60 ? d * 0.12 : 0; };      // de onde parou, ou um pouco depois da abertura
   video.muted = !comSom; video.volume = Math.min(1, Math.max(0, +ajustes.volume || 0)); video.playsInline = true; video.preload = "auto"; video.tabIndex = -1;
-  video.addEventListener("error", () => { if (video.getAttribute("src")) semVideo(); });
+  video.addEventListener("error", () => { if (video.error) falhou(); });
   video.addEventListener("ended", fechar);
   for (const n of ["play", "pause"]) video.addEventListener(n, () => { if (ainda()) estado(); });
-  video.addEventListener("playing", () => { if (!ainda()) return; if (!video.videoWidth) return semVideo(); el.classList.add("pronta"); });
+  video.addEventListener("playing", () => { if (!ainda()) return; if (!video.videoWidth) return falhou(); el.classList.add("pronta"); });
+  const iniciarVideo = async () => {
+    try { await video.play(); }
+    catch (e) { if (e.name === "NotAllowedError" && !video.muted && ainda()) { video.muted = true; $("[data-pv=som]", el).innerHTML = icone("mudo"); await video.play().catch(() => {}); } }       // com som, a janela pode exigir um clique antes
+    if (ainda()) estado();
+  };
+  let f, info, som;
+  function proximo() {
+    const este = modo = modos.shift(); if (!modo) return semVideo();
+    eu.conv?.fechar(); eu.conv = null; const antes = video.src; if (antes.startsWith("blob:")) URL.revokeObjectURL(antes);
+    if (modo === "direto") { video.addEventListener("loadedmetadata", () => { const t = isFinite(video.duration) ? ponto(video.duration) : 0; if (t && modo === "direto") video.currentTime = t; }, { once: true }); video.src = enderecoDe(f); }
+    else eu.conv = converter(video, v.arquivo.caminho, info, { copiar: modo === "copiar", queimar: null, audio: som.audio?.i ?? null }, ponto(info.dur), () => { if (modo === este) falhou(); });
+    el.classList.add("tocando"); iniciarVideo();
+  }
   try {
     if ((await bib.acesso(false)) !== "granted") return semVideo();
-    const f = await bib.arquivo(v.arquivo.caminho), info = pc ? await pc.video(v.arquivo.caminho) : null;
+    f = await bib.arquivo(v.arquivo.caminho); info = pc ? await pc.video(v.arquivo.caminho) : null;
     if (!ainda()) return;
     $(".pv-tela a", el).append(video);
-    const som = info && faixasDeSom(v, info), sessao = info && { info, audio: som.audio, audios: som.audios };
-    if (info && !tocaDireto(sessao)) eu.conv = converter(video, v.arquivo.caminho, info, { copiar: podeCopiar(info), queimar: null, audio: som.audio?.i ?? null }, ponto(info.dur), semVideo);
-    else { video.addEventListener("loadedmetadata", () => { const t = isFinite(video.duration) ? ponto(video.duration) : 0; if (t) video.currentTime = t; }, { once: true }); video.src = enderecoDe(f); }
-    el.classList.add("tocando"); await video.play().catch(() => { if (ainda()) estado(); });
-  } catch { semVideo(); }
+    if (info) som = faixasDeSom(v, info);
+    modos = info ? [tocaDireto({ info, ...som }) && "direto", podeCopiar(info) && "copiar", "converter"].filter(Boolean) : ["direto"];
+    proximo();
+  } catch (e) { console.warn(e); semVideo(); }
 }
 function comando(c) {
   const { video } = a;
@@ -87,5 +101,5 @@ export function iniciar(achar) {
   addEventListener("scroll", (e) => { if (!rato) return; if (a) { if (e.target !== document || !a.el.matches(":hover")) { fechar(); esperar(); } } else esperar(); }, { capture: true, passive: true });
   addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(); });
   addEventListener("pointerdown", (e) => { if (!a?.el.contains(e.target)) fechar(); }, true);
-  addEventListener("hashchange", () => { de = null; fechar(); }); addEventListener("blur", () => { a?.video?.pause(); }); addEventListener("pagehide", fechar);
+  addEventListener("hashchange", () => { de = null; fechar(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) fechar(); }); addEventListener("pagehide", fechar);
 }
