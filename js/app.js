@@ -1,0 +1,249 @@
+import { $, $$, esc, icone, aviso, baixar, plural, VERSAO } from "./util.js";
+import { ajustes, salvarAjustes, exportar, importar } from "./banco.js";
+import * as bib from "./biblioteca.js";
+import * as telas from "./telas.js";
+import * as player from "./player.js";
+import * as pasta from "./pasta.js";
+import * as tmdb from "./tmdb.js";
+const { B } = bib, tela = $("#tela");
+const filtros = {};
+
+$("#barra .redondo").innerHTML = icone("ajustes");
+
+/* ---------- endereços ---------- */
+const rota = () => location.hash.replace(/^#\/?/, "").split("/").map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
+let telaAtual = "", temporada = null, rolagens = {}, posDestaque = 0;
+
+function desenhar({ manter = false } = {}) {
+  const [r, p, q] = rota(), chave = location.hash;
+  if (r === "assistir") return assistir(p, q);
+  player.fechar(); player.sairDaTelaCheia();
+  const mesma = manter || telaAtual === chave, y = scrollY, filas = mesma ? Object.fromEntries($$("[data-fila]", tela).map((f) => [f.dataset.fila, $(".trilho", f).scrollLeft])) : {};
+  if (!mesma) { rolagens[telaAtual] = rolagemAntes; temporada = null; }
+  telaAtual = chave;
+  $$("#menu a").forEach((a) => { if (a.getAttribute("href") === (r ? "#/" + r : "#/")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  if (r !== "busca" && document.activeElement !== $("#busca")) $("#busca").value = "";
+  let html, nome = "";
+  const f = { ...filtros[r], rota: r };
+  if (!B.itens.length) html = B.varrendo ? `<div class="bemvindo"><div><h1>Lendo a pasta…</h1><p id="andamento">Procurando vídeos em “${esc(B.nome)}”.</p></div></div>` : telas.boasVindas(pasta.suportado());
+  else if (r === "filmes") html = telas.grade(nome = "Filmes", B.itens.filter((i) => i.tipo === "filme"), f);
+  else if (r === "series") html = telas.grade(nome = "Séries", B.itens.filter((i) => i.tipo === "serie"), f);
+  else if (r === "lista") html = telas.grade(nome = "Minha lista", bib.minhaLista(), { ordem: "nome", vazio: "Sua lista está vazia. Abra um título e aperte “Minha lista” para guardar aqui." });
+  else if (r === "busca") html = busca(p || ""), nome = "Busca";
+  else if (r === "titulo") { const it = achar(p); if (it) { html = telas.titulo(it, temporada); nome = it.titulo; } else html = `<div class="pagina"><p class="vazio">Este título não está mais na pasta.</p><a class="botao" href="#/">Ir para o início</a></div>`; }
+  else html = telas.inicio();
+  document.title = nome ? nome + " · Mendesflix" : "Mendesflix";
+  tela.innerHTML = html; ambiente();
+  for (const [k, x] of Object.entries(filas)) { const t = $(`[data-fila="${CSS.escape(k)}"] .trilho`, tela); if (t) t.scrollLeft = x; }
+  scrollTo(0, mesma ? y : voltando ? rolagens[chave] || 0 : 0); voltando = false;
+}
+/** A página inteira pega a cor da imagem do título em destaque. */
+function ambiente() {
+  const i = $(".destaque .fundo img, .ficha .fundo img", tela), src = i ? i.src.replace("/w1280/", "/w300/") : "", a = $("#ambiente");
+  if (a.dataset.src === src) return;
+  a.dataset.src = src; a.innerHTML = src ? `<img src="${esc(src)}" alt="">` : "";
+}
+let voltando = false, rolagemAntes = 0;
+addEventListener("popstate", () => { voltando = !clicou; clicou = false; });
+let clicou = false;
+addEventListener("click", (e) => { clicou = !!e.target.closest("a[href^='#']"); }, true);
+addEventListener("scroll", () => { if (!document.body.classList.contains("tocando")) rolagemAntes = scrollY; $("#barra").classList.toggle("solida", scrollY > 30); }, { passive: true });
+addEventListener("hashchange", () => desenhar());
+
+// o id muda quando a ficha chega ("filme:heat:1995" → "filme-949"): procura também pelas chaves antigas
+const achar = (id) => B.porId.get(id) || B.itens.find((i) => i.chaves.has(id));
+const video = (chave) => { for (const i of B.itens) { const v = i.videos.find((x) => x.chave === chave); if (v) return v; } };
+
+async function assistir(id, chave) {
+  const v = video(chave);
+  if (!v) { location.replace("#/"); return; }
+  telaAtual = "";
+  if (!tela.innerHTML) tela.innerHTML = " ";
+  if (!(await liberar())) { location.replace("#/titulo/" + encodeURIComponent(v.item.id)); return; }
+  if (rota()[2] === chave) player.tocar(v);
+}
+/** Confere a permissão da pasta. O Chrome só mostra a pergunta logo depois de um clique. */
+async function liberar() {
+  try {
+    if ((await bib.acesso(false)) === "granted" || (await bib.acesso(true)) === "granted") { faixa(); return true; }
+    aviso("O Chrome precisa da sua permissão para ler a pasta.");
+  } catch { aviso("Clique em “Liberar a pasta” para o Chrome pedir a permissão."); }
+  faixa(); return false;
+}
+
+/* ---------- busca ---------- */
+function busca(texto) {
+  const alvo = texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const l = B.itens.filter((i) => alvo.every((p) => i.busca.includes(p)));
+  return telas.grade(texto ? `Resultados para “${texto}”` : "Busca", l, { ordem: "nome", vazio: "Nada com esse nome na sua pasta. Tente parte do título, em português ou inglês, ou o nome de um ator." });
+}
+$("#busca").addEventListener("input", (e) => {
+  const t = e.target.value.trim(), h = t ? "#/busca/" + encodeURIComponent(t) : "#/";
+  if (rota()[0] === "busca") { history.replaceState(null, "", h); desenhar(); scrollTo(0, 0); } else if (t) location.hash = h;
+});
+addEventListener("keydown", (e) => { if (e.key === "/" && !e.target.closest("input, select, dialog") && !document.body.classList.contains("tocando")) { e.preventDefault(); $("#busca").focus(); } });
+
+/* ---------- cliques ---------- */
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-acao]"); if (!b) return;
+  const d = b.dataset, it = d.id && achar(d.id), v = d.chave && video(d.chave);
+  switch (d.acao) {
+    case "ajustes": return abrirAjustes();
+    case "chave": return abrirAjustes("chave");
+    case "pasta": return trocar();
+    case "liberar": if (await liberar()) atualizar(); return;
+    case "atualizar": if (await liberar()) atualizar(true); return;
+    case "rolar": { const t = $(".trilho", b.parentNode); return t.scrollBy({ left: d.n * t.clientWidth * 0.85, behavior: "smooth" }); }
+    case "destaque": return mudarDestaque(+d.n);
+    case "lista": bib.alternarLista(it); b.outerHTML = telas.botaoLista(it); return;
+    case "visto": { const vs = d.t === undefined ? it.videos : it.videos.filter((x) => x.temporada === +d.t); bib.marcar(vs, b.getAttribute("aria-pressed") !== "true"); if (d.t !== undefined) temporada = +d.t; return desenhar({ manter: true }); }
+    case "visto-ep": temporada = v.temporada; bib.marcar([v], !bib.visto(v)); return desenhar({ manter: true });
+    case "vlc": return player.abrirNoVLC(v);
+    case "copiar": return player.copiarCaminho(v);
+    case "corrigir": return corrigir(it);
+  }
+});
+document.addEventListener("change", (e) => {
+  const s = e.target;
+  if (s.dataset.filtro) { const r = rota()[0]; (filtros[r] ||= {})[s.dataset.filtro] = s.value; desenhar({ manter: true }); $(`[data-filtro=${s.dataset.filtro}]`)?.focus(); }
+  else if ("temporada" in s.dataset) { temporada = +s.value; desenhar({ manter: true }); $("[data-temporada]")?.focus(); }
+});
+// imagem que não carrega (sem internet) dá lugar ao nome
+document.addEventListener("error", (e) => {
+  const i = e.target; if (i.tagName !== "IMG") return;
+  if (i.closest(".nomao")) i.replaceWith(i.alt); else i.remove();
+}, true);
+
+function mudarDestaque(n) { const s = $(".destaque"); if (!s) return; posDestaque = n; s.outerHTML = telas.destaque(n); ambiente(); }
+setInterval(() => {
+  const s = $(".destaque");
+  if (!s || document.hidden || scrollY > 300 || s.matches(":hover, :focus-within") || $("dialog[open]") || document.body.classList.contains("tocando") || matchMedia("(prefers-reduced-motion: reduce)").matches || s.dataset.total < 2) return;
+  mudarDestaque((posDestaque + 1) % s.dataset.total);
+}, 9000);
+
+/* ---------- pasta ---------- */
+async function trocar() {
+  if (!pasta.suportado()) return aviso("Abra no Chrome ou no Edge, num computador, para escolher a pasta.");
+  try {
+    const antes = B.nome; await bib.trocarPasta();
+    if (antes && antes !== B.nome) { ajustes.caminho = ""; salvarAjustes(); }
+    $("#ajustes").close?.(); aviso(`${plural(B.arquivos.length, "vídeo encontrado", "vídeos encontrados")} em “${B.nome}”.`);
+    if (!ajustes.chave) abrirAjustes("chave");
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    aviso(e.message === "semvideos" ? "Não achei vídeos nessa pasta. Escolha a pasta que contém os filmes e as séries." : "Não consegui ler essa pasta. Tente de novo ou escolha outra.");
+  }
+  faixa(); desenhar({ manter: true });
+}
+async function atualizar(contar = false) {
+  try {
+    const r = await bib.atualizar(); semHD = false;
+    if (contar && r) { aviso(r.novos ? plural(r.novos, "vídeo novo", "vídeos novos") + "." : "Tudo em dia: nenhum vídeo novo."); bib.completar({ tudo: true }); }
+  } catch { semHD = true; }
+  faixa();
+}
+let semHD = false;
+async function faixa() {
+  const f = $("#faixa"); let h = "";
+  if (B.pasta && !B.varrendo) {
+    const p = await bib.acesso(false).catch(() => "prompt");
+    if (p !== "granted") h = `<span>O Chrome precisa da sua permissão para ler “${esc(B.nome)}”. Escolha “Permitir em todas as visitas” para não perguntar mais.</span><button class="mini" data-acao="liberar">Liberar a pasta</button>`;
+    else if (semHD) h = `<span>Não encontrei “${esc(B.nome)}”. O HD está conectado?</span><button class="mini" data-acao="liberar">Tentar de novo</button><button class="mini" data-acao="pasta">Trocar a pasta</button>`;
+  }
+  if (!h && B.itens.length && B.parou === "chave") h = `<span>O TMDB recusou a sua chave.</span><button class="mini" data-acao="chave">Conferir a chave</button>`;
+  if (!h && B.itens.length && !ajustes.chave) h = `<span>Faltam as capas e as sinopses: elas vêm com a sua chave do TMDB.</span><button class="mini" data-acao="chave">Colocar a chave</button>`;
+  f.innerHTML = h; f.hidden = !h;
+}
+
+let ultimo = 0;
+bib.eventos.addEventListener("mudou", () => { if (rota()[0] !== "assistir") desenhar({ manter: true }); if ($("#ajustes").open) estadoAjustes(); });
+bib.eventos.addEventListener("varrendo", (e) => { const a = $("#andamento"); if (a) a.textContent = `${plural(e.detail, "vídeo encontrado", "vídeos encontrados")} até agora.`; });
+bib.eventos.addEventListener("ficha", () => {
+  // as capas vão aparecendo, sem atrapalhar quem já está mexendo
+  if (Date.now() - ultimo < 2500 || rota()[0] === "assistir" || tela.contains(document.activeElement) || $(".trilho:hover")) return;
+  ultimo = Date.now(); bib.montar(); desenhar({ manter: true });
+});
+bib.eventos.addEventListener("parou", (e) => { if (e.detail === "rede") aviso("Sem conexão com o TMDB. As fichas que faltam serão buscadas na próxima visita."); faixa(); });
+bib.eventos.addEventListener("estado", () => {
+  const p = B.buscando, i = $("#trabalho"); i.hidden = !p && !B.varrendo;
+  i.textContent = p ? `Buscando fichas: ${p.feito} de ${p.total}` : "Lendo a pasta…";
+  if ($("#ajustes").open) estadoAjustes();
+  if (B.varrendo && !B.itens.length && rota()[0] !== "assistir") desenhar({ manter: true });
+});
+
+/* ---------- ajustes ---------- */
+function abrirAjustes(foco) {
+  const d = $("#ajustes"), op = (n, l) => `<span class="escolha" role="group">${l.map(([v, t]) => `<label><input type="radio" name="${n}" value="${v}" ${ajustes[n] === v ? "checked" : ""}><span>${t}</span></label>`).join("")}</span>`;
+  d.innerHTML = `<header><h2>Ajustes</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo">
+    <section><h3>Pasta dos vídeos</h3><p id="a-pasta"></p><div class="acoes"><button class="botao" data-acao="pasta">${icone("pasta")}${B.pasta ? "Trocar a pasta" : "Escolher a pasta"}</button>${B.pasta ? `<button class="botao" data-acao="atualizar">Procurar novidades</button>` : ""}</div>
+      <p class="ajuda">Mudou de HD ou de computador? Escolha a pasta no lugar novo. Capas, progresso e lista continuam valendo se os nomes forem os mesmos.</p></section>
+    <section><h3><label for="a-chave">Chave do TMDB</label></h3><form id="f-chave"><input id="a-chave" type="password" value="${esc(ajustes.chave)}" autocomplete="off" spellcheck="false" placeholder="Cole aqui a chave da API"><button class="botao forte">Salvar</button></form><p id="a-resposta" role="status"></p>
+      <details class="ajuda" ${ajustes.chave ? "" : "open"}><summary>Onde pego a chave?</summary><ol>
+        <li>Entre no <a href="https://www.themoviedb.org/login" target="_blank" rel="noopener">TMDB</a> ou <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">crie uma conta grátis</a> e confirme o e-mail.</li>
+        <li>Abra a <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">página da API</a>. Se ainda não tiver chave, peça uma para uso pessoal e preencha o formulário.</li>
+        <li>Copie a “Chave da API” (API Key), um código de 32 letras e números.</li>
+        <li>Cole no campo acima e aperte Salvar. As capas começam a aparecer sozinhas.</li></ol></details>
+      <p class="ajuda">A chave fica só neste navegador. Em outro computador, cole de novo.</p></section>
+    <section><h3>Idioma</h3><p class="par"><span>Nomes</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p></section>
+    <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
+      <label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
+      <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p></section>
+    <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda progresso, vistos, lista, correções e ajustes. A chave do TMDB não vai no arquivo.</p></section>
+    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do computador, e o site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Mendesflix ${VERSAO}.</p></section></div>`;
+  estadoAjustes(); if (!d.open) d.showModal();
+  if (foco === "chave") { $("#a-chave").focus(); $("#a-chave").closest("section").scrollIntoView({ block: "center" }); }
+}
+function estadoAjustes() {
+  const s = B.itens.filter((i) => i.tipo === "serie").length, sem = B.itens.filter((i) => !i.ficha).length;
+  $("#a-pasta").textContent = B.varrendo ? "Lendo a pasta…" : !B.pasta ? "Nenhuma pasta escolhida." : `“${B.nome}”: ${plural(B.itens.length - s, "filme", "filmes")} e ${plural(s, "série", "séries")}, ${plural(B.arquivos.length, "vídeo", "vídeos")}.${B.buscando ? ` Buscando fichas: ${B.buscando.feito} de ${B.buscando.total}.` : ajustes.chave && sem ? ` ${plural(sem, "título", "títulos")} sem ficha.` : ""}`;
+}
+$("#ajustes").addEventListener("submit", async (e) => {
+  e.preventDefault(); const c = $("#a-chave").value.trim(), r = $("#a-resposta"); r.className = "";
+  if (!c) { ajustes.chave = ""; salvarAjustes(); r.textContent = "Chave removida."; faixa(); return; }
+  r.textContent = "Conferindo…";
+  try {
+    await tmdb.testarChave(c); ajustes.chave = c; salvarAjustes(); B.parou = ""; r.className = "bom"; r.textContent = B.itens.length ? "Chave aceita. As capas já estão chegando." : "Chave aceita."; faixa(); bib.completar();
+  } catch (x) { r.className = "ruim"; r.textContent = x.tipo === "chave" ? "O TMDB recusou essa chave. Copie de novo, sem espaços." : "Não consegui falar com o TMDB. Confira a internet e tente de novo."; }
+});
+$("#ajustes").addEventListener("change", (e) => {
+  const i = e.target;
+  if (i.type === "radio") { ajustes[i.name] = i.value; salvarAjustes(); bib.montar(); if (rota()[0] !== "assistir") desenhar({ manter: true }); }
+  else if (i.id === "a-proximo") { ajustes.proximo = i.checked; salvarAjustes(); }
+  else if (i.id === "a-caminho") { ajustes.caminho = i.value.trim().replace(/^["']|["']$/g, ""); salvarAjustes(); }
+});
+$("#ajustes").addEventListener("click", (e) => {
+  if (e.target.id === "a-exportar") baixar(`mendesflix-backup-${new Date().toLocaleDateString("sv")}.json`, exportar(), "application/json");
+  if (e.target.id === "a-importar") {
+    const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json";
+    i.onchange = async () => { try { importar(await i.files[0].text()); bib.montar(); bib.completar(); desenhar({ manter: true }); abrirAjustes(); aviso("Backup restaurado."); } catch (x) { console.warn(x); aviso("Esse arquivo não é um backup do Mendesflix."); } };
+    i.click();
+  }
+});
+$$("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-fechar]")) d.close(); }));
+
+/* ---------- corrigir título ---------- */
+function corrigir(it) {
+  if (!ajustes.chave) { aviso("Coloque sua chave do TMDB primeiro."); return abrirAjustes("chave"); }
+  const d = $("#corrigir");
+  d.innerHTML = `<header><h2>Qual é o título certo?</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo"><form><input type="search" value="${esc(it.info.titulo)}" aria-label="Nome no TMDB"><button class="botao forte">Procurar</button></form><div class="achados" role="status"></div></div>`;
+  const l = $(".achados", d), procurar = async () => {
+    l.textContent = "Procurando…";
+    try {
+      const r = await tmdb.buscar(it.tipo, $("input", d).value.trim());
+      l.innerHTML = r.length ? r.slice(0, 12).map((x) => `<button data-certo="${+x.id}">${x.poster ? `<img src="${esc(tmdb.imagem(x.poster, "w92"))}" alt="">` : "<i></i>"}<span><b>${esc(x.original)}</b><small>${esc([x.ano, x.titulo !== x.original && x.titulo].filter(Boolean).join(" · "))}</small></span></button>`).join("") : "Nada encontrado. Tente o nome original ou só parte dele.";
+    } catch (e) { l.textContent = e.message + "."; }
+  };
+  $("form", d).onsubmit = (e) => { e.preventDefault(); procurar(); };
+  l.onclick = async (e) => {
+    const b = e.target.closest("[data-certo]"); if (!b) return;
+    l.textContent = "Trocando a ficha…";
+    try { const novo = await bib.corrigir(it, +b.dataset.certo); d.close(); location.replace("#/titulo/" + encodeURIComponent(novo.id)); aviso("Ficha trocada."); } catch (x) { l.textContent = (x.tipo ? x.message : "Não consegui trocar") + "."; }
+  };
+  d.showModal(); procurar();
+}
+
+/* ---------- começo ---------- */
+try { await bib.carregar(); } catch (e) { console.warn(e); aviso("O navegador não deixou guardar dados. Saia da janela anônima para usar o Mendesflix."); }
+desenhar(); await faixa();
+if (B.pasta && (await bib.acesso(false).catch(() => "")) === "granted") atualizar(); else if (B.itens.length) bib.completar();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

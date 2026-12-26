@@ -1,0 +1,119 @@
+/* Desenha as telas. Tudo que vem de arquivo ou do TMDB passa por esc(). */
+import { esc, icone, duracao, plural } from "./util.js";
+import { imagem } from "./tmdb.js";
+import { ajustes } from "./banco.js";
+import * as bib from "./biblioteca.js";
+import { endereco } from "./player.js";
+const { B } = bib;
+
+const link = (it) => "#/titulo/" + encodeURIComponent(it.id);
+const cor = (t) => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const capaTexto = (t) => `<span class="semcapa" style="--h:${cor(t)}">${esc(t)}</span>`;
+const foto = (src, alt = "", extra = "") => `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" ${extra}>`;
+const quantos = (it) => (it.tipo === "serie" ? plural(it.temporadas.filter(Boolean).length || 1, "temporada", "temporadas") : duracao(it.minutos));
+const barra = (f) => (f > 0 && f < 1 ? `<span class="barra"><i style="width:${Math.max(3, f * 100)}%"></i></span>` : "");
+
+export function cartao(it) {
+  const f = it.tipo === "filme" ? Math.max(0, ...it.videos.map(bib.fracao)) : 0;
+  return `<a class="cartao" href="${link(it)}" data-id="${esc(it.id)}" title="${esc(it.titulo)}">
+    <span class="capa">${it.poster ? foto(imagem(it.poster, "w342")) : capaTexto(it.titulo)}${bib.terminou(it) ? `<span class="visto" title="Visto">${icone("certo")}</span>` : ""}${barra(f)}</span>
+    <span class="nome">${esc(it.titulo)}</span><span class="info">${[it.ano, quantos(it)].filter(Boolean).join(" · ")}</span></a>`;
+}
+function cartaoLargo({ item: it, video: v }) {
+  const img = v.foto || it.fundo;
+  return `<a class="cartao largo" href="${endereco(v)}" title="Continuar ${esc(it.titulo)}">
+    <span class="capa">${img ? foto(imagem(img, img === v.foto ? "w300" : "w780")) : capaTexto(it.titulo)}<span class="tocar">${icone("play")}</span>${barra(bib.fracao(v))}</span>
+    <span class="nome">${esc(it.titulo)}</span><span class="info">${esc(it.tipo === "serie" ? `${v.sub} · ${v.titulo}` : v.sub || quantos(it))}</span></a>`;
+}
+function fileira(id, titulo, itens, { largo = false, tudo = "" } = {}) {
+  if (!itens.length) return "";
+  return `<section class="fileira" data-fila="${esc(id)}"><header><h2>${esc(titulo)}</h2>${tudo ? `<a href="${tudo}">Ver tudo</a>` : ""}</header>
+    <div class="trilho">${itens.slice(0, 30).map(largo ? cartaoLargo : cartao).join("")}</div>
+    <button class="seta esq" data-acao="rolar" data-n="-1" aria-label="Voltar" tabindex="-1">${icone("esq")}</button><button class="seta dir" data-acao="rolar" data-n="1" aria-label="Avançar" tabindex="-1">${icone("dir")}</button></section>`;
+}
+
+const selos = (it) => `<p class="selos">${it.nota ? `<b class="nota" title="Nota no TMDB">★ ${it.nota.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</b>` : ""}${[it.ano, quantos(it)].filter(Boolean).map((x) => `<span>${x}</span>`).join("")}${it.classificacao ? `<span class="idade i${esc(it.classificacao.replace(/\W/g, ""))}" title="Classificação indicativa">${esc(it.classificacao)}</span>` : ""}</p>`;
+const nomeGrande = (it, tag) => `<${tag} class="nomao">${it.logo ? `<img src="${esc(imagem(it.logo, "w500"))}" alt="${esc(it.titulo)}">` : esc(it.titulo)}</${tag}>`;
+export function botaoAssistir(it) {
+  const v = bib.retomar(it), f = bib.fracao(v), comecou = f > 0 && f < 1;
+  const t = it.tipo === "serie" ? `${comecou ? "Continuar" : "Assistir"} ${v.sub}` : comecou ? "Continuar" : "Assistir";
+  return `<a class="botao forte" href="${endereco(v)}">${icone("play")}${esc(t)}</a>`;
+}
+export const botaoLista = (it) => { const s = bib.naLista(it); return `<button class="botao" data-acao="lista" data-id="${esc(it.id)}" aria-pressed="${s}">${icone(s ? "certo" : "mais")}Minha lista</button>`; };
+
+/* ---------- início ---------- */
+let destaques = [];
+export function escolherDestaques() {
+  const ok = B.itens.filter((i) => i.fundo && i.sinopse), novos = ok.filter((i) => !bib.terminou(i));
+  const l = novos.length >= 3 ? novos : ok, d = [...l].sort(() => Math.random() - 0.5).slice(0, 5);
+  destaques = d.map((i) => i.id);
+}
+export function destaque(n) {
+  const l = destaques.map((i) => B.porId.get(i)).filter(Boolean), it = l[n % l.length];
+  if (!it) return "";
+  return `<section class="destaque" data-n="${n % l.length}" data-total="${l.length}"><div class="fundo"><img src="${esc(imagem(it.fundo, "w1280"))}" alt="" fetchpriority="high"></div>
+    <div class="texto">${nomeGrande(it, "h1")}${selos(it)}<p class="sinopse">${esc(it.sinopse)}</p><div class="acoes">${botaoAssistir(it)}<a class="botao" href="${link(it)}">Detalhes</a></div></div>
+    ${l.length > 1 ? `<div class="pontos">${l.map((x, i) => `<button data-acao="destaque" data-n="${i}" aria-label="Destaque ${i + 1}: ${esc(x.titulo)}" aria-current="${x === it}"></button>`).join("")}</div>` : ""}</section>`;
+}
+export function inicio() {
+  if (!destaques.some((i) => B.porId.has(i))) escolherDestaques();
+  const filmes = B.itens.filter((i) => i.tipo === "filme"), series = B.itens.filter((i) => i.tipo === "serie"), novos = [...B.itens].sort((a, b) => b.adicionado - a.adicionado);
+  const nota = (l) => [...l].sort((a, b) => b.nota - a.nota || b.adicionado - a.adicionado);
+  return (destaque(0) || `<div class="respiro"></div>`) + `<div class="fileiras">` +
+    fileira("continuar", "Continuar assistindo", bib.continuar(), { largo: true }) +
+    fileira("lista", "Minha lista", bib.minhaLista(), { tudo: "#/lista" }) +
+    fileira("novos", "Adicionados recentemente", novos) +
+    fileira("filmes", "Filmes", nota(filmes), { tudo: "#/filmes" }) + fileira("series", "Séries", nota(series), { tudo: "#/series" }) +
+    bib.generos(B.itens).filter(([, n]) => n >= 4).slice(0, 12).map(([g]) => fileira("g-" + g, g, nota(B.itens.filter((i) => i.generos.includes(g))))).join("") + "</div>" + rodape();
+}
+export const rodape = () => `<footer class="rodape">Fichas e imagens do <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</footer>`;
+
+/* ---------- listas ---------- */
+export function grade(titulo, itens, { genero = "", ordem = "nome", rota = "", vazio = "Nada por aqui ainda." } = {}) {
+  const gs = bib.generos(itens).map(([g]) => g).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const l = genero ? itens.filter((i) => i.generos.includes(genero)) : itens;
+  const por = { nome: null, novos: (a, b) => b.adicionado - a.adicionado, ano: (a, b) => (b.ano || 0) - (a.ano || 0), nota: (a, b) => b.nota - a.nota }[ordem], pronta = por ? [...l].sort(por) : l;
+  const op = (v, t, s) => `<option value="${esc(v)}" ${v === s ? "selected" : ""}>${esc(t)}</option>`;
+  return `<div class="pagina"><header class="cabeca"><h1>${esc(titulo)}</h1><span class="conta">${l.length}</span>${rota ? `<div class="filtros">
+    ${gs.length ? `<select data-filtro="genero" aria-label="Gênero">${op("", "Todos os gêneros", genero)}${gs.map((g) => op(g, g, genero)).join("")}</select>` : ""}
+    <select data-filtro="ordem" aria-label="Ordenar por">${op("nome", "De A a Z", ordem)}${op("novos", "Mais recentes no HD", ordem)}${op("ano", "Ano de lançamento", ordem)}${op("nota", "Melhores notas", ordem)}</select></div>` : ""}</header>
+    ${pronta.length ? `<div class="grade">${pronta.map(cartao).join("")}</div>` : `<p class="vazio">${esc(vazio)}</p>`}</div>${rodape()}`;
+}
+
+/* ---------- título ---------- */
+export function titulo(it, temporada) {
+  const serie = it.tipo === "serie", t = serie ? (it.temporadas.includes(temporada) ? temporada : bib.retomar(it).temporada) : null;
+  const eps = serie ? it.videos.filter((v) => v.temporada === t) : [], viu = serie ? eps.length && eps.every(bib.visto) : bib.terminou(it);
+  return `<article class="ficha"><div class="fundo">${it.fundo ? `<img src="${esc(imagem(it.fundo, "w1280"))}" alt="">` : ""}</div>
+    <div class="topo"><div class="capa">${it.poster ? foto(imagem(it.poster, "w500"), "") : capaTexto(it.titulo)}</div><div class="texto">
+      ${nomeGrande(it, "h1")}${selos(it)}${it.generos.length ? `<p class="generos">${it.generos.map(esc).join(" · ")}</p>` : ""}
+      ${it.slogan ? `<p class="slogan">${esc(it.slogan)}</p>` : ""}<p class="sinopse" ${it.sinopseReserva ? `lang="${ajustes.sinopses === "pt" ? "en" : "pt"}"` : ""}>${esc(it.sinopse || (it.ficha ? "O TMDB ainda não tem sinopse deste título." : ajustes.chave ? "Este título não foi encontrado no TMDB. Use “Corrigir título” para procurar pelo nome certo." : "Falta a sua chave do TMDB. Abra a engrenagem, no alto à direita, para ver onde pegar e onde colar."))}</p>
+      <div class="acoes">${botaoAssistir(it)}${botaoLista(it)}
+        <button class="botao" data-acao="visto" data-id="${esc(it.id)}" ${serie ? `data-t="${t}"` : ""} aria-pressed="${!!viu}">${viu ? icone("certo") : ""}${serie ? (viu ? "Temporada vista" : "Marcar temporada como vista") : viu ? "Visto" : "Marcar como visto"}</button>
+        <button class="botao discreto" data-acao="corrigir" data-id="${esc(it.id)}">${icone("lapis")}Corrigir título</button></div>
+      ${it.ficha?.por?.length ? `<p class="equipe"><span>${serie ? "Criação" : "Direção"}</span> ${it.ficha.por.map(esc).join(", ")}</p>` : ""}</div></div>
+    ${serie ? `<section class="episodios"><header><h2>Episódios</h2>${it.temporadas.length > 1 ? `<select data-temporada aria-label="Temporada">${it.temporadas.map((n) => `<option value="${n}" ${n === t ? "selected" : ""}>${bib.nomeTemporada(n)}</option>`).join("")}</select>` : `<span class="conta">${bib.nomeTemporada(t)}</span>`}</header>
+      <ol>${eps.map(episodio).join("")}</ol></section>` : `<section class="arquivos"><h2>${it.videos.length > 1 ? "Arquivos" : "Arquivo"}</h2>${it.videos.map((v) => linhaArquivo(v, it.videos.length > 1)).join("")}</section>`}
+    ${it.ficha?.elenco?.length ? `<section class="elenco"><h2>Elenco</h2><div class="trilho">${it.ficha.elenco.map((c) => `<figure>${c.foto ? foto(imagem(c.foto, "w185")) : `<span class="semfoto">${esc(c.nome[0] || "")}</span>`}<figcaption><b>${esc(c.nome)}</b><span>${esc(c.papel)}</span></figcaption></figure>`).join("")}</div></section>` : ""}
+  </article>${rodape()}`;
+}
+const opcoesArquivo = (v) => `<button class="mini" data-acao="vlc" data-chave="${esc(v.chave)}">${icone("fora")}Abrir no VLC</button><button class="mini" data-acao="copiar" data-chave="${esc(v.chave)}">Copiar caminho</button>`;
+function linhaArquivo(v, varios) {
+  return `<div class="linha">${varios ? `<a class="mini" href="${endereco(v)}">${icone("play")}${esc(v.sub || "Assistir")}</a>` : ""}<span class="arquivo">${esc(v.arquivo.caminho.split("/").join(" › "))}</span>${opcoesArquivo(v)}</div>`;
+}
+function episodio(v) {
+  const f = bib.fracao(v), viu = bib.visto(v);
+  return `<li class="${viu ? "viu" : ""}"><a class="quadro" href="${endereco(v)}" aria-label="Assistir ${esc(v.titulo)}">${v.foto ? foto(imagem(v.foto, "w300")) : `<span class="numero">${esc(v.numero || "•")}</span>`}<span class="tocar">${icone("play")}</span>${barra(f)}</a>
+    <div><h3><a href="${endereco(v)}">${v.numero ? `<span>${esc(v.numero)}.</span> ` : ""}${esc(v.titulo)}</a>${v.minutos ? `<small>${duracao(v.minutos)}</small>` : ""}</h3>${v.sinopse ? `<p>${esc(v.sinopse)}</p>` : ""}
+    <div class="opcoes"><button class="mini" data-acao="visto-ep" data-chave="${esc(v.chave)}" aria-pressed="${viu}">${icone("certo")}${viu ? "Visto" : "Marcar como visto"}</button>${opcoesArquivo(v)}</div></div></li>`;
+}
+
+/* ---------- começo ---------- */
+export function boasVindas(suportado) {
+  return `<div class="bemvindo"><div><h1>Seu cinema fica no seu HD.</h1>
+    ${suportado ? `<p>Escolha a pasta onde estão os filmes e as séries. O Mendesflix monta a coleção com capas, sinopses e episódios, e toca os vídeos direto do computador.</p>
+    <div class="acoes"><button class="botao forte" data-acao="pasta">${icone("pasta")}Escolher a pasta</button>${ajustes.chave ? "" : `<button class="botao" data-acao="chave">Colocar a chave do TMDB</button>`}</div>
+    ${ajustes.chave ? "" : `<p>A chave do TMDB é um código grátis que traz as capas e as sinopses. O botão acima mostra onde pegar e onde colar.</p>`}
+    <p class="nota-pe">Nenhum vídeo sai do seu computador. Só o nome de cada título vai para a busca do TMDB, e só se você colocar uma chave.</p>`
+    : `<p>Para ler a pasta dos seus filmes, abra este endereço no <strong>Chrome</strong> ou no <strong>Edge</strong>, num computador. Este navegador não permite que um site leia pastas.</p>`}</div></div>`;
+}

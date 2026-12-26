@@ -1,1 +1,83 @@
-# mendes-mtv
+# Mendesflix
+
+**Acesse:** https://mmendeswse.github.io/mendes-mtv/
+
+![Tela inicial do Mendesflix](imagens/01-inicio.png)
+
+Seus filmes e séries do HD, com cara de streaming. Você escolhe a pasta no navegador, o site monta a
+coleção com capas, sinopses e episódios, e toca os vídeos direto do computador. É feito com HTML, CSS
+e JavaScript puro, sem etapa de compilação.
+
+## Como usar
+
+1. Abra o site no **Chrome** ou no **Edge**, num computador. Outros navegadores não deixam um site ler pastas.
+2. Aperte **Escolher a pasta** e aponte para a pasta que contém os filmes e as séries.
+3. Cole a sua chave do TMDB, como explicado abaixo.
+
+### Onde colocar a chave do TMDB
+
+A chave é um código grátis que traz as capas, as sinopses e os episódios.
+
+1. Entre no [TMDB](https://www.themoviedb.org/login) ou [crie uma conta](https://www.themoviedb.org/signup).
+2. Abra a [página da API](https://www.themoviedb.org/settings/api) e copie a “Chave da API” (API Key). Se ainda não
+   tiver, peça uma para uso pessoal.
+3. No Mendesflix, abra a **engrenagem**, no alto à direita, cole em **Chave do TMDB** e aperte **Salvar**.
+
+![Onde colar a chave do TMDB](imagens/02-chave.png)
+
+O “Token de leitura da API” também funciona. Não coloque a chave em nenhum arquivo deste repositório: ele é público.
+
+### Outras visitas
+
+Na próxima visita, o Chrome pergunta de novo se o site pode ler a pasta. Escolha **Permitir em todas as
+visitas** para ele não perguntar mais.
+
+**Trocou de HD ou de computador?** Engrenagem, **Trocar a pasta**. O progresso, a lista e as fichas seguem o
+nome dos títulos, não o endereço no disco. Para outro computador, baixe o backup num e restaure no outro.
+
+## Nomes que ele entende
+
+| Tipo | Exemplos |
+| --- | --- |
+| Filmes | `The.Matrix.1999.1080p.mkv`, `Cidade de Deus (2002)/filme.mp4` |
+| Séries | `Dark/Temporada 1/S01E02.mkv`, `Friends 1x05.avi`, `Série/Season 2/03 - Nome.mkv` |
+| Legendas | `Filme.pt-BR.srt` ao lado do vídeo ou na pasta `Subs` (.srt, .vtt, .ass) |
+
+Quando a ficha vier errada, abra o título e use **Corrigir título**. Um `{tmdb-603}` no nome também resolve.
+
+## Formatos
+
+Quem toca o vídeo é o Chrome. MP4 e a maioria dos MKV com H.264 e som AAC funcionam. AVI não abre, som AC-3
+e DTS fica mudo, e H.265 depende da placa de vídeo. Nesses casos o site avisa e baixa uma lista que o
+[VLC](https://www.videolan.org/vlc/) abre do ponto em que você parou; em séries, com os episódios seguintes.
+Legendas e áudios embutidos no MKV só podem ser trocados no VLC.
+
+## Privacidade
+
+- Os vídeos nunca saem do computador, e o site só pede permissão de leitura.
+- Para achar capas e sinopses, o **nome e o ano** de cada título vão para a busca do TMDB. Sem chave, nada é enviado.
+- A chave, o progresso e a lista ficam no navegador. A chave não entra no backup nem neste repositório.
+- A regra de segurança no `index.html` impede a página de falar com qualquer endereço que não seja o TMDB.
+
+## Publicar
+
+Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
+
+## Por dentro
+
+| Arquivo | O que faz |
+| --- | --- |
+| `js/nomes.js` | Entende nomes de arquivos e pastas (testado em `testes/`) |
+| `js/pasta.js` | O único que fala com o disco |
+| `js/tmdb.js` | Busca e fichas, sempre em inglês e português |
+| `js/biblioteca.js` | Junta arquivos, fichas e progresso |
+| `js/telas.js`, `js/player.js`, `js/legendas.js` | Telas, player e legendas |
+| `js/banco.js` | O que fica guardado no navegador, e o backup |
+| `sw.js` | Abre sem internet e guarda as capas já vistas |
+
+Testes: `node --test testes/*.test.mjs`. Ao criar um arquivo novo, inclua na lista do `sw.js`.
+
+**Próximo passo:** versão de computador com instalador. Ela reaproveita tudo e troca só `js/pasta.js`.
+
+Fichas e imagens do [TMDB](https://www.themoviedb.org). Este produto usa a API do TMDB, mas não é endossado
+nem certificado pelo TMDB. Letra Gabarito, licença OFL.
