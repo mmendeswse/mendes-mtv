@@ -9,12 +9,12 @@ fs.mkdirSync(TELAS, { recursive: true }); fs.mkdirSync(path.join(P, "Dark"), { r
 let nf = 0; const foto = (n) => { const b = adb("exec-out", "screencap", "-p"); fs.writeFileSync(`${TELAS}/${String(++nf).padStart(2, "0")}-${n}.png`, b); return b; };
 
 /* ---------- vídeos e o pacote do cartão ---------- */
-const quadros = (s) => ["-f", "lavfi", "-i", `testsrc2=s=${s}:r=24:d=40`], V = quadros("1280x720"), A = (f) => ["-f", "lavfi", "-i", `sine=f=${f}:d=40`];
+const quadros = (s, d = 40) => ["-f", "lavfi", "-i", `testsrc2=s=${s}:r=24:d=${d}`], V = quadros("1280x720"), A = (f, d = 40) => ["-f", "lavfi", "-i", `sine=f=${f}:d=${d}`];
 ff(...V, ...A(440), "-c:v", "mpeg4", "-q:v", "5", "-c:a", "libmp3lame", path.join(P, "Heat (1995).avi"));
-fs.writeFileSync(path.join(T, "l.srt"), Array.from({ length: 39 }, (_, i) => `${i + 1}\n00:00:${String(i).padStart(2, "0")},100 --> 00:00:${String(i).padStart(2, "0")},950\nLEGENDA DE DENTRO ${i}\n`).join("\n"));
-ff(...quadros("640x360"), ...A(440), ...A(880), "-i", path.join(T, "l.srt"), "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s", "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error", "-c:a:0", "dca", "-strict", "-2", "-c:a:1", "ac3", "-ac", "2", "-c:s", "srt",
+fs.writeFileSync(path.join(T, "l.srt"), Array.from({ length: 109 }, (_, i) => `${i + 1}\n00:0${Math.floor(i / 60)}:${String(i % 60).padStart(2, "0")},100 --> 00:0${Math.floor(i / 60)}:${String(i % 60).padStart(2, "0")},950\nLEGENDA DE DENTRO ${i}\n`).join("\n"));
+ff(...quadros("640x360", 110), ...A(440, 110), ...A(880, 110), "-i", path.join(T, "l.srt"), "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s", "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error", "-c:a:0", "dca", "-strict", "-2", "-c:a:1", "ac3", "-ac", "2", "-c:s", "srt",
   "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=por", "-metadata:s:s:0", "language=eng", path.join(P, "Up (2009).mkv"));
-fs.writeFileSync(path.join(P, "Up (2009).pt-BR.srt"), "1\n00:00:00,500 --> 00:00:39,000\nLegenda do cartão\n");
+fs.writeFileSync(path.join(P, "Up (2009).pt-BR.srt"), "1\n00:00:00,500 --> 00:01:49,000\nLegenda do cartão\n");
 for (const e of [1, 2]) ff(...V, ...A(440), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "20", path.join(P, "Dark", `Dark S01E0${e} 100% #é.mp4`));
 const vob = path.join(T, "d.vob"); ff(...V, ...A(440), "-target", "ntsc-dvd", vob); const dvd = fs.readFileSync(vob), meio = Math.floor(dvd.length / 4096) * 2048;
 fs.writeFileSync(path.join(P, "Disco", "VIDEO_TS", "VTS_01_1.VOB"), dvd.subarray(0, meio)); fs.writeFileSync(path.join(P, "Disco", "VIDEO_TS", "VTS_01_2.VOB"), dvd.subarray(meio));
@@ -22,7 +22,7 @@ execFileSync("genisoimage", ["-quiet", "-o", path.join(P, "Imagem (2001).iso"), 
 const capa = path.join(T, "c.png"); ff("-f", "lavfi", "-i", "color=red:s=500x750:d=1", "-frames:v", "1", capa); const img = fs.readFileSync(capa), M = Buffer.from("MTVPACK1");
 const l = (t) => ({ titulo: t, sinopse: "Sinopse que veio no cartão.", poster: "/capa.jpg", slogan: "", logo: "" });
 const indice = Buffer.from(JSON.stringify({ em: Date.now(), imagens: [["w500/capa.jpg", "image/png", img.length]], fichas: [["filme:up:2009", { id: 14160, tipo: "filme", em: Date.now(), busca: 2, pt: l("Up: Altas Aventuras"), en: l("Up"), original: "Up", ano: 2009, generos: ["Aventura"], elenco: [], por: [], logos: [], estudio: "", idioma: "en", colecao: null, fundo: "" }]],
-  perfis: JSON.stringify({ app: "mendes-mtv", versao: 2, correcoes: {}, visuais: {}, perfis: [{ nome: "Ana", avatar: { cor: "#a54bd8" }, gostos: {}, progresso: { "filme:up:2009": { t: 12, d: 40, v: false, q: 5 } }, lista: { "filme:up:2009": 5 }, audios: {} }] }) }));
+  perfis: JSON.stringify({ app: "mendes-mtv", versao: 2, correcoes: {}, visuais: {}, perfis: [{ nome: "Ana", avatar: { cor: "#a54bd8" }, gostos: {}, progresso: { "filme:up:2009": { t: 12, d: 110, v: false, q: 5 } }, lista: { "filme:up:2009": 5 }, audios: {} }] }) }));
 const fim = Buffer.alloc(8); fim.writeDoubleBE(indice.length); fs.writeFileSync(path.join(P, "MENDES MTV.tablet"), Buffer.concat([M, img, indice, fim, M]));
 
 /* ---------- o tablet ---------- */
@@ -67,13 +67,13 @@ await ate(`() => document.querySelector("#eu")?.textContent.trim() === "A" && do
 const s = await rodar(`async () => { const b = await import("/js/biblioteca.js"), i = [...document.querySelectorAll("#tela .cartao img")]; return { itens: b.B.itens.map((x) => x.titulo), capas: i.filter((x) => /capa.jpg/.test(x.src) && x.naturalWidth === 500).length, lista: b.minhaLista().length, filas: [...document.querySelectorAll("[data-fila]")].map((x) => x.dataset.fila), rede: navigator.onLine, faixa: document.querySelector("#faixa").textContent }; }`);
 console.log(s); assert.equal(s.itens.length, 5); assert.ok(s.capas > 0, "a capa do cartão não apareceu"); assert.equal(s.lista, 1); assert.ok(s.filas.includes("continuar")); assert.equal(s.rede, false, "não estava sem internet");
 
-let r = await assistir("Up"); assert.ok(r.t > 13, "não continuou de onde parou"); assert.ok(Math.abs(r.d - 40) < 2);          // H.265 com DTS e AC-3
+let r = await assistir("Up"); assert.ok(r.t > 13, "não continuou de onde parou"); assert.ok(Math.abs(r.d - 110) < 2);          // H.265 com DTS e AC-3
 const audios = await rodar(`() => [...document.querySelectorAll(".p-qual button")].map((x) => x.textContent)`); console.log(audios); assert.equal(audios.length, 2);
 const antes = (await numeros()).audio; await rodar(`() => { [...document.querySelectorAll(".p-qual button")].find((x) => /Português/.test(x.textContent)).click(); }`); await dormir(1500); const depois = await numeros(); assert.notEqual(depois.audio, antes, "não trocou o áudio");
 assert.match(await rodar(`() => document.querySelector(".falas").textContent`), /Legenda do cartão/); foto("legenda-do-cartao");
 await rodar(`() => { document.querySelector(".p-botoes [data-p=menu][aria-label]").click(); [...document.querySelectorAll(".p-faixas button")].find((x) => /do vídeo/.test(x.textContent)).click(); document.querySelector(".p-botoes [data-p=menu][aria-label]").click(); }`); await dormir(1500);
 assert.ok((await numeros()).legenda >= 0, "a legenda de dentro não ligou"); await dormir(2500); let brancos = 0; for (let i = 0; i < 3; i++) { brancos = Math.max(brancos, claros(foto("legenda-de-dentro"))); await dormir(400); } console.log("pontos brancos da legenda:", brancos); assert.ok(brancos > 60, "a legenda de dentro não apareceu");
-await rodar(`() => { document.querySelector("#player .tela").currentTime = 30; }`); await dormir(2500); let t = await tempo(); console.log("pulou para", t); assert.ok(t > 30 && t < 36);
+await rodar(`() => { document.querySelector("#player .tela").currentTime = 60; }`); await dormir(2500); let t = await tempo(); console.log("pulou para", t); assert.ok(t > 60 && t < 66);
 await rodar(`() => { document.querySelector("[data-p=play]").click(); }`); await dormir(1200); t = await tempo(); await dormir(1200); assert.equal(await tempo(), t, "não pausou");
 sh("input keyevent BACK"); await ate(`() => document.querySelector("#player").hidden`); await dormir(2500); foto("voltou");
 r = await assistir("Up"); assert.equal(await rodar(`() => document.querySelector(".p-audio").textContent`), "Áudio: Português"); assert.equal(await rodar(`() => document.querySelector(".p-qual").hidden`), true); assert.equal((await numeros()).audio, depois.audio, "não lembrou o áudio"); sh("input keyevent BACK"); await dormir(800);
@@ -83,7 +83,7 @@ await ate(`() => /assistir.*2$/.test(decodeURIComponent(location.hash)) && docum
 // sair do aplicativo no meio pausa e guarda
 await rodar(`() => { document.querySelector("#player .tela").currentTime = 12; }`); await dormir(1500); sh("input keyevent HOME"); await dormir(2500); sh(`am force-stop ${APP}`);
 await ligar(); await ate(`() => document.querySelectorAll("#tela .cartao").length >= 5`); const p = await rodar(`() => JSON.parse(localStorage["mendes-mtv:progresso"])`); console.log(p);
-assert.ok(Object.entries(p).some(([k, x]) => /dark/.test(k) && x.t >= 11), "não guardou onde parou"); assert.ok(p["filme:up:2009"].t > 10); await assistir("Heat");      // a permissão da pasta continua
+assert.ok(Object.entries(p).some(([k, x]) => /dark/.test(k) && x.t >= 11), "não guardou onde parou"); assert.ok(p["filme:up:2009"].t > 60); await assistir("Heat");      // a permissão da pasta continua
 sh("input keyevent BACK"); await dormir(500); const quebras = sh(`logcat -d -b crash`); assert.ok(!quebras.includes(APP), quebras);
 sh(`sm unmount $(sm list-volumes public | cut -d' ' -f1)`); await dormir(3000); sh(`am force-stop ${APP}`); await ligar(); await ate(`() => /O cartão está no tablet/.test(document.querySelector("#faixa").textContent)`); foto("sem-cartao");
 assert.ok((await rodar(`() => document.querySelectorAll("#tela .cartao").length`)) >= 5, "a coleção sumiu sem o cartão"); console.log("ok: tablet"); process.exit(0);

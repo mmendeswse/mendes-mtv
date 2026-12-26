@@ -34,6 +34,22 @@ som AC-3 e DTS). Não precisa do VLC.
 2. Escolha a pasta e cole a chave do TMDB uma vez. Para trazer perfis, lista e progresso do site, baixe o backup lá e
    restaure no programa, na engrenagem.
 
+### Tablet Android, sem internet
+
+O aplicativo tem a mesma cara e as mesmas funções, lê os vídeos de um cartão de memória e toca todos os formatos com o motor do
+[VLC](https://www.videolan.org/vlc/libvlc.html) (libVLC, licença LGPL 2.1), que vai dentro dele. Precisa de Android 8 ou mais novo.
+
+1. **Prepare o cartão no Windows.** No programa, Ajustes, "HD e computador", **Levar para o tablet**. Escolha o cartão e marque os
+   filmes e as temporadas. As capas, as informações, os perfis e onde parou vão sempre, num arquivo só (`MENDES MTV.tablet`); a chave do
+   TMDB não vai. Para vídeos de mais de 4 GB, o cartão precisa estar formatado em exFAT.
+2. **Instale no tablet.** Baixe o [aplicativo](https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Tablet.apk) e
+   abra. O Android pede para permitir a instalação por esta fonte; permita. Sem internet no tablet, baixe no computador e leve no cartão.
+3. **Aponte a pasta.** Coloque o cartão, abra o MENDES MTV, **Escolher a pasta**, entre em “Filmes e Séries”, **Usar esta pasta**,
+   **Permitir**. Só na primeira vez, e só para leitura.
+
+Para acrescentar títulos, repita o passo 1: o aplicativo traz as capas novas sozinho. O que você assistiu no tablet fica no tablet.
+As legendas de dentro do vídeo não mudam de tamanho, e no DVD os áudios podem aparecer sem o nome do idioma.
+
 ### Onde colocar a chave do TMDB
 
 A chave é um código grátis que traz as capas, as sinopses e os episódios.
@@ -147,6 +163,8 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/imagens.js`, `js/guarda.js` | Baixam e guardam as imagens e as cópias do site |
 | `js/conversa.js` | No programa: recebe o vídeo convertido (com `computador/converter.cjs` e `computador/dvd.cjs`) |
 | `js/mudar.js` | No programa: levar para o HD e copiar para o computador (com `computador/mudanca.cjs`) |
+| `js/tablet.js`, `js/pacote.js` | Preparar o cartão no Windows e trazer as capas no tablet |
+| `tablet/` | O aplicativo Android: `ponte.js` liga a página ao Java, e o vídeo do VLC fica atrás da página |
 | `js/quadros.js` | Tira a foto dos vídeos que não têm imagem no TMDB |
 | `sw.js` | Entrega as cópias guardadas e abre o site sem internet |
 
@@ -154,7 +172,9 @@ Testes: `node --test testes/*.test.mjs`. Ao criar um arquivo novo, inclua na lis
 
 **Programa:** `computador/` é a janela (Electron) em volta destes mesmos arquivos; `npm install` e `npm run abrir` nessa
 pasta abrem uma cópia de teste. Para lançar uma versão, aumente o número em `computador/package.json`: ao entrar na `main`,
-o GitHub monta o instalador e publica em Releases.
+o GitHub monta o instalador e o aplicativo do tablet e publica os dois em Releases. O aplicativo é assinado com uma chave criada na
+primeira vez e guardada num rascunho de Release, visível só para quem administra o repositório. Não apague esse rascunho: sem a mesma
+chave, a versão nova não instala por cima da antiga. `tablet/testar.mjs` usa o aplicativo num tablet simulado.
 
 Fichas e imagens do [TMDB](https://www.themoviedb.org). Este produto usa a API do TMDB, mas não é endossado
 nem certificado pelo TMDB. Letra Gabarito, licença OFL.
