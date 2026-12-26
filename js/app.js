@@ -32,7 +32,7 @@ function desenhar({ manter = false } = {}) {
   else if (r === "busca") html = busca(p || ""), nome = "Busca";
   else if (r === "titulo") { const it = achar(p); if (it) { html = telas.titulo(it, temporada); nome = it.titulo; } else html = `<div class="pagina"><p class="vazio">Este título não está mais na pasta.</p><a class="botao" href="#/">Ir para o início</a></div>`; }
   else html = telas.inicio();
-  document.title = nome ? nome + " · Mendes MTV" : "Mendes MTV";
+  document.title = nome ? nome + " · MENDES MTV" : "MENDES MTV";
   tela.innerHTML = html; ambiente();
   for (const [k, x] of Object.entries(filas)) { const t = $(`[data-fila="${CSS.escape(k)}"] .trilho`, tela); if (t) t.scrollLeft = x; }
   scrollTo(0, mesma ? y : voltando ? rolagens[chave] || 0 : 0); voltando = false;
@@ -180,7 +180,7 @@ addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); convite = e
 function instalacao() {
   if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "";
   const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o Mendes MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>`;
+  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o MENDES MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>`;
 }
 
 /* ---------- ajustes ---------- */
@@ -202,7 +202,7 @@ function abrirAjustes(foco) {
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
     ${instalacao()}
     <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda progresso, vistos, lista, correções e ajustes. A chave do TMDB não vai no arquivo.</p></section>
-    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho, e o site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Mendes MTV ${VERSAO}.</p></section></div>`;
+    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho, e o site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. MENDES MTV ${VERSAO}.</p></section></div>`;
   estadoAjustes(); if (!d.open) d.showModal();
   if (foco === "chave") { $("#a-chave").focus(); $("#a-chave").closest("section").scrollIntoView({ block: "center" }); }
 }
@@ -228,7 +228,7 @@ $("#ajustes").addEventListener("click", (e) => {
   if (e.target.id === "a-exportar") baixar(`mendes-mtv-backup-${new Date().toLocaleDateString("sv")}.json`, exportar(), "application/json");
   if (e.target.id === "a-importar") {
     const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json";
-    i.onchange = async () => { try { importar(await i.files[0].text()); bib.montar(); bib.completar(); desenhar({ manter: true }); abrirAjustes(); aviso("Backup restaurado."); } catch (x) { console.warn(x); aviso("Esse arquivo não é um backup do Mendes MTV."); } };
+    i.onchange = async () => { try { importar(await i.files[0].text()); bib.montar(); bib.completar(); desenhar({ manter: true }); abrirAjustes(); aviso("Backup restaurado."); } catch (x) { console.warn(x); aviso("Esse arquivo não é um backup do MENDES MTV."); } };
     i.click();
   }
 });
@@ -256,7 +256,7 @@ function corrigir(it) {
 }
 
 /* ---------- começo ---------- */
-try { await bib.carregar(); } catch (e) { console.warn(e); aviso("O navegador não deixou guardar dados. Saia da janela anônima para usar o Mendes MTV."); }
+try { await bib.carregar(); } catch (e) { console.warn(e); aviso("O navegador não deixou guardar dados. Saia da janela anônima para usar o MENDES MTV."); }
 desenhar(); await faixa();
 if (B.pasta && (await bib.acesso(false).catch(() => "")) === "granted") atualizar(); else if (B.itens.length) bib.completar();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

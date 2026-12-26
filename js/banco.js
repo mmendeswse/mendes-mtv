@@ -36,7 +36,7 @@ export function exportar() {
 const objeto = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
 export function importar(texto) {
   const d = JSON.parse(texto);
-  if (d?.app !== "mendes-mtv") throw new Error("não é um backup do Mendes MTV");
+  if (d?.app !== "mendes-mtv") throw new Error("não é um backup do MENDES MTV");
   const { chave, ...a } = objeto(d.ajustes);
   for (const k of Object.keys(a)) if (k in ajustes && typeof a[k] === typeof ajustes[k]) ajustes[k] = a[k];
   // junta: em cada item vale o registro mais recente

@@ -26,7 +26,7 @@ svg { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-widt
 #barra { position: fixed; inset: 0 0 auto; z-index: 10; display: flex; align-items: center; gap: 14px; padding: 20px var(--lado); pointer-events: none; transition: padding .25s; }
 #barra > * { pointer-events: auto; }
 #barra.solida { padding-block: 12px; }
-.marca { margin-right: auto; font-size: 27px; font-weight: 800; letter-spacing: -.03em; text-shadow: 0 1px 14px rgb(0 0 0 / .6); }
+.marca { margin-right: auto; white-space: nowrap; font-size: 25px; font-weight: 800; letter-spacing: -.01em; text-shadow: 0 1px 14px rgb(0 0 0 / .6); }
 .marca b { font-weight: 800; color: var(--luz); }
 .capsula { display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 99px; background: var(--vidro); border: 1px solid var(--linha); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
 #menu { display: flex; }

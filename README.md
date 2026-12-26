@@ -1,8 +1,8 @@
-# Mendes MTV
+# MENDES MTV
 
 **Acesse:** https://mmendeswse.github.io/mendes-mtv/
 
-![Tela inicial do Mendes MTV](imagens/01-inicio.png)
+![Tela inicial do MENDES MTV](imagens/01-inicio.png)
 
 Seus filmes e séries do HD, com cara de streaming. Você escolhe a pasta no navegador, o site monta a
 coleção com capas, sinopses e episódios, e toca os vídeos direto do computador. É feito com HTML, CSS
@@ -30,7 +30,7 @@ A chave é um código grátis que traz as capas, as sinopses e os episódios.
 1. Entre no [TMDB](https://www.themoviedb.org/login) ou [crie uma conta](https://www.themoviedb.org/signup).
 2. Abra a [página da API](https://www.themoviedb.org/settings/api) e copie a “Chave da API” (API Key). Se ainda não
    tiver, peça uma para uso pessoal.
-3. No Mendes MTV, abra a **engrenagem**, no alto à direita, cole em **Chave do TMDB** e aperte **Salvar**.
+3. No MENDES MTV, abra a **engrenagem**, no alto à direita, cole em **Chave do TMDB** e aperte **Salvar**.
 
 ![Onde colar a chave do TMDB](imagens/02-chave.png)
 
