@@ -17,13 +17,13 @@ const barra = (f) => (f > 0 && f < 1 ? `<span class="barra"><i style="width:${Ma
 export function cartao(it) {
   const f = it.tipo === "filme" ? Math.max(0, ...it.videos.map(bib.fracao)) : 0;
   return `<a class="cartao" href="${link(it)}" data-id="${esc(it.id)}" title="${esc(it.titulo)}">
-    <span class="capa">${it.poster ? foto(imagem(it.poster, "w342")) : capaTexto(it.titulo)}${bib.terminou(it) ? `<span class="visto" title="Visto">${icone("certo")}</span>` : ""}${barra(f)}</span>
+    <span class="capa">${it.poster ? foto(imagem(it.poster, "w500")) : capaTexto(it.titulo)}${bib.terminou(it) ? `<span class="visto" title="Visto">${icone("certo")}</span>` : ""}${barra(f)}</span>
     <span class="nome">${esc(it.titulo)}</span><span class="info">${[it.ano, quantos(it)].filter(Boolean).join(" · ")}</span></a>`;
 }
 function cartaoLargo({ item: it, video: v }) {
   const img = v.foto || it.fundo;
   return `<a class="cartao largo" href="${endereco(v)}" title="Continuar ${esc(it.titulo)}">
-    <span class="capa">${img ? foto(imagem(img, img === v.foto ? "w300" : "w780")) : capaTexto(it.titulo)}<span class="tocar">${icone("play")}</span>${barra(bib.fracao(v))}</span>
+    <span class="capa">${img ? foto(imagem(img, img === v.foto ? "w300" : "w1280")) : capaTexto(it.titulo)}<span class="tocar">${icone("play")}</span>${barra(bib.fracao(v))}</span>
     <span class="nome">${esc(it.titulo)}</span><span class="info">${esc(it.tipo === "serie" ? `${v.sub} · ${v.titulo}` : v.sub || quantos(it))}</span></a>`;
 }
 function fileira(id, titulo, itens, { largo = false, tudo = "" } = {}) {

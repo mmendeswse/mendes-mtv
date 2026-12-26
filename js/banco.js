@@ -35,7 +35,7 @@ export const salvarPerfis = () => salvar("perfis", perfis);
 
 export const ajustes = { ...lerLS("ajustes", { chave: "", caminho: "" }) };
 export const progresso = {}, lista = {};
-export const correcoes = lerLS("correcoes", {});     // grupo → id certo no TMDB
+export const correcoes = lerLS("correcoes", {});     // grupo → título certo no TMDB: "serie:31581" (ou só o número, nos antigos)
 
 // os objetos são os mesmos a vida toda; ao trocar de perfil, muda só o conteúdo
 const encher = (alvo, novo) => { for (const k of Object.keys(alvo)) delete alvo[k]; Object.assign(alvo, novo); };
@@ -93,7 +93,7 @@ export function importar(texto) {
     if (!p) { p = perfis.todos.find((y) => !y.nome); if (p) Object.assign(p, { nome, avatar: avatarSeguro(x.avatar) }); else p = criarPerfil({ nome, avatar: avatarSeguro(x.avatar) }); }
     if (p) juntar(p.id, x);
   }
-  for (const [k, v] of Object.entries(objeto(d.correcoes))) if (+v) correcoes[k] = +v;
+  for (const [k, v] of Object.entries(objeto(d.correcoes))) if (/^((filme|serie):)?\d+$/.test(v)) correcoes[k] = v;
   salvarCorrecoes(); salvar("ajustes", { chave: ajustes.chave, caminho: ajustes.caminho });
   usarPerfil(perfis.atual);
 }

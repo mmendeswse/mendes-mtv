@@ -43,6 +43,13 @@ perfil tem a sua lista, o “Continuar assistindo”, os vistos e os idiomas. A 
 Com mais de um perfil, o site pergunta “Quem vai assistir?” ao abrir. Os perfis ficam neste aparelho e vão no backup;
 eles separam as listas, mas não têm senha.
 
+### Sem internet
+
+O TMDB só é procurado quando um título ainda não tem informação. Depois das fichas, o site baixa todas as capas,
+fotos e logotipos e guarda no aparelho; o andamento aparece no alto da tela. Quando a engrenagem mostrar **Tudo
+guardado**, em *Usar sem internet*, ele abre e funciona igual sem conexão, inclusive o ponto em que cada perfil parou.
+Limpar os dados do navegador apaga essas cópias, e o site as baixa de novo quando houver internet.
+
 ### Outras visitas no computador
 
 Na próxima visita, o Chrome pergunta de novo se o site pode ler a pasta. Escolha **Permitir em todas as
@@ -59,7 +66,8 @@ nome dos títulos, não o endereço no disco. Para outro computador, baixe o bac
 | Séries | `Dark/Temporada 1/S01E02.mkv`, `Friends 1x05.avi`, `Série/Season 2/03 - Nome.mkv` |
 | Legendas | `Filme.pt-BR.srt` ao lado do vídeo ou na pasta `Subs` (.srt, .vtt, .ass) |
 
-Quando a ficha vier errada, abra o título e use **Corrigir título**. Um `{tmdb-603}` no nome também resolve.
+Se o nome não existir entre os filmes, o site procura entre as séries, e vice-versa. Quando a ficha vier errada, abra o
+título e use **Corrigir título**. Um `{tmdb-603}` no nome também resolve.
 
 ## Formatos
 
@@ -91,7 +99,8 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/telas.js`, `js/player.js`, `js/legendas.js` | Telas, player e legendas |
 | `js/perfis.js` | Perfis e editor de avatar (`dados/personagens.json` é a galeria, a mesma do app de finanças) |
 | `js/banco.js` | O que fica guardado no navegador, e o backup |
-| `sw.js` | Abre sem internet e guarda as capas já vistas |
+| `js/imagens.js`, `js/guarda.js` | Baixam e guardam as imagens e as cópias do site |
+| `sw.js` | Entrega as cópias guardadas e abre o site sem internet |
 
 Testes: `node --test testes/*.test.mjs`. Ao criar um arquivo novo, inclua na lista do `sw.js`.
 

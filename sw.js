@@ -1,34 +1,48 @@
-/* Deixa o site abrir sem internet e guarda as capas já vistas.
-   Arquivos do site: rede primeiro (sempre a versão nova), cópia guardada se não houver rede.
-   Capas do TMDB: cópia guardada primeiro. Os caches têm o prefixo "mendes-mtv-" porque os outros
-   apps do mesmo endereço github.io dividem o mesmo espaço: nunca apague os que não são daqui. */
-const SITE = "mendes-mtv-site-v1", CAPAS = "mendes-mtv-capas";
+/* Faz o site abrir sem internet, com as imagens das fichas.
+   Arquivos do site: rede primeiro (sempre a versão nova), cópia guardada se não houver rede ou se ela travar.
+   Imagens do TMDB: cópia guardada primeiro. Quem baixa todas de uma vez é o js/imagens.js. */
+importScripts("js/guarda.js");
 const ARQUIVOS = ["./", "css/estilo.css", "manifest.json", "favicon.svg", "assets/fonts/gabarito.woff2", "assets/icon-192.png", "apple-touch-icon.png", "dados/personagens.json",
-  ...["app", "util", "banco", "nomes", "legendas", "pasta", "tmdb", "biblioteca", "telas", "player", "perfis"].map((x) => `js/${x}.js`)];
+  ...["app", "util", "banco", "nomes", "legendas", "pasta", "tmdb", "biblioteca", "telas", "player", "perfis", "guarda", "imagens"].map((x) => `js/${x}.js`)];
+const caminho = (a) => new URL(a, self.registration.scope).pathname, INICIO = () => caminho("./");
 
-self.addEventListener("install", (e) => e.waitUntil(caches.open(SITE).then((c) => c.addAll(ARQUIVOS.map((a) => new Request(a, { cache: "no-cache" })))).then(() => self.skipWaiting())));
-self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("mendes-mtv-") && k !== SITE && k !== CAPAS).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+async function guardarSite(soFalta) {
+  const tem = new Set(soFalta ? await guarda.chaves("site") : []);
+  await Promise.all(ARQUIVOS.filter((a) => !tem.has(caminho(a))).map(async (a) => {
+    const r = await fetch(caminho(a), { cache: "no-cache" });
+    if (!r.ok) throw new Error(a + " " + r.status);
+    await guarda.gravar("site", caminho(a), r);
+  }));
+}
+self.addEventListener("install", (e) => e.waitUntil(guardarSite().then(() => self.skipWaiting())));
+// só apaga os caches da versão antiga deste site; os outros apps dividem o mesmo espaço
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("mendes-mtv-")).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("message", (e) => { if (e.data === "conferir") e.waitUntil(guardarSite(true).catch(() => {})); });
 
 self.addEventListener("fetch", (e) => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== "GET") return;
-  if (u.hostname === "image.tmdb.org") return e.respondWith(capa(r));
-  if (u.origin === location.origin) e.respondWith(site(r));
+  // o fetch() da página (js/imagens.js) vai direto à rede; aqui só entram as <img>
+  if (u.hostname === "image.tmdb.org") { if (r.destination === "image") e.respondWith(imagem(e, r)); return; }
+  if (u.origin === location.origin && u.pathname.startsWith(INICIO())) e.respondWith(site(e, r, r.mode === "navigate" ? INICIO() : u.pathname));
 });
-async function capa(r) {
-  const c = await caches.open(CAPAS), g = await c.match(r.url);
+async function imagem(e, r) {
+  const k = guarda.chaveImagem(r.url), g = guarda.resposta(await guarda.ler("imagens", k).catch(() => null));
   if (g) return g;
   try {
     const n = await fetch(r.url, { mode: "cors", credentials: "omit" });
-    if (n.ok) c.put(r.url, n.clone()).catch(() => {});
+    if (n.ok && !k.startsWith("w92/")) e.waitUntil(guarda.gravar("imagens", k, n.clone()).catch(() => {}));
     return n;
-  } catch { return fetch(r); }
+  } catch { return Response.error(); }
 }
-async function site(r) {
-  const c = await caches.open(SITE), pagina = r.mode === "navigate";
-  try {
-    const n = await fetch(pagina ? r.url : r, { cache: "no-cache" });
-    if (n.ok) c.put(pagina ? "./" : r, n.clone()).catch(() => {});
+async function site(e, r, k) {
+  const copia = async () => guarda.resposta(await guarda.ler("site", k).catch(() => null));
+  const rede = fetch(r.mode === "navigate" ? r.url : r, { cache: "no-cache" }).then((n) => {
+    if (n.ok) e.waitUntil(guarda.gravar("site", k, n.clone()).catch(() => {}));
     return n;
-  } catch (x) { const g = await c.match(pagina ? "./" : r, { ignoreSearch: true }); if (g) return g; throw x; }
+  });
+  rede.catch(() => {});
+  const demora = new Promise((ok) => setTimeout(ok, 4000)).then(copia);     // Wi-Fi ligado, mas sem internet
+  try { return (await Promise.race([rede, demora])) || (await rede); }
+  catch (x) { const g = await copia(); if (g) return g; throw x; }
 }
