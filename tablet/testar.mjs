@@ -39,11 +39,12 @@ async function ligar() {
 const rodar = (f) => new Promise((ok, no) => { const id = ++c, ouvir = (e) => { const m = JSON.parse(e.data); if (m.id !== id) return; ws.removeEventListener("message", ouvir); if (m.error || m.result.exceptionDetails) no(new Error(JSON.stringify(m.error || m.result.exceptionDetails))); else ok(m.result.result.value); }; ws.addEventListener("message", ouvir); ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression: `(${f})()`, awaitPromise: true, returnByValue: true, userGesture: true } })); });
 const ate = async (f, seg = 40) => { let erro; for (let i = 0; i < seg * 4; i++) { try { const r = await rodar(f); if (r) return r; } catch (e) { erro = e; } await dormir(250); } foto("parou"); throw new Error(`demorou: ${f} | ${erro?.message || ""} | ${await rodar("() => document.body.innerText.slice(0, 900)").catch(() => "")}`); };
 /** Toca no que está escrito na tela do Android (o seletor de pasta não é da página). */
-async function tocarEm(re, seg = 30) {
+async function tocarEm(re, seg = 30, antes = null) {       // antes: o toque anterior, repetido se a tela não saiu do lugar
   let x = ""; for (let i = 0; i < seg; i++) {
     try { sh("uiautomator dump /data/local/tmp/t.xml"); x = sh("cat /data/local/tmp/t.xml"); } catch { /* tela mudando */ }
     const quer = /isn&apos;t responding|isn't responding/.test(x) ? /^Wait$/ : re;       // o Android simulado é lento e às vezes reclama dele mesmo
     for (const n of x.match(/<node [^>]*>/g) || []) { const t = /text="([^"]*)"/.exec(n)[1], b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n); if (quer.test(t) && !/enabled="false"/.test(n) && b) { sh(`input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`); console.log("  toquei em:", t); await dormir(1500); if (quer === re) return; break; } }
+    if (antes && i % 5 === 4 && quer === re) { console.log("  de novo:", antes); await tocarEm(antes, 3).catch(() => {}); }
     await dormir(1000);
   }
   foto("sem-botao"); throw new Error(`não achei ${re}: ${(x.match(/text="[^"]+"/g) || []).join(" ")}`);
@@ -63,7 +64,7 @@ async function assistir(titulo, ep = 0) {
 
 await ligar(); console.log(await rodar("() => navigator.userAgent")); await ate(`() => !!document.querySelector(".bemvindo")`); foto("boas-vindas");
 await rodar(`() => { document.querySelector("#tela [data-acao=pasta]").click(); }`); await dormir(3000); foto("seletor");
-await tocarEm(/^Filmes e Séries$/); await tocarEm(/^(use this folder|usar esta pasta)$/i); await tocarEm(/^(allow|permitir)$/i);
+await tocarEm(/^Filmes e Séries$/); await tocarEm(/^(use this folder|usar esta pasta)$/i, 40, /^Filmes e Séries$/); await tocarEm(/^(allow|permitir)$/i, 40, /^(use this folder|usar esta pasta)$/i);
 await ate(`() => document.querySelector("#eu")?.textContent.trim() === "A" && document.querySelectorAll("#tela .cartao").length >= 5`, 60); await dormir(2500); foto("inicio");
 const s = await rodar(`async () => { const b = await import("/js/biblioteca.js"), i = [...document.querySelectorAll("#tela .cartao img")]; return { itens: b.B.itens.map((x) => x.titulo), capas: i.filter((x) => /capa.jpg/.test(x.src) && x.naturalWidth === 500).length, lista: b.minhaLista().length, filas: [...document.querySelectorAll("[data-fila]")].map((x) => x.dataset.fila), rede: navigator.onLine, faixa: document.querySelector("#faixa").textContent }; }`);
 console.log(s); assert.equal(s.itens.length, 5); assert.ok(s.capas > 0, "a capa do cartão não apareceu"); assert.equal(s.lista, 1); assert.ok(s.filas.includes("continuar")); assert.equal(s.rede, false, "não estava sem internet");
