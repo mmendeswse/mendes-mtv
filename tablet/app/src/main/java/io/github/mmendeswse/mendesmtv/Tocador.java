@@ -15,14 +15,13 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -59,17 +58,6 @@ final class Tocador {
     private static void fechar(ParcelFileDescriptor p) { if (p != null) try { p.close(); } catch (IOException e) { /* já fechado */ } }
 
     /* ---------- o que há dentro do arquivo ---------- */
-    /** Fora da linha principal: espera o VLC ler o começo do arquivo. */
-    JSONObject info(String caminho) throws IOException, JSONException, InterruptedException {
-        ParcelFileDescriptor p = abrirArquivo(caminho); IMedia m = null;
-        try {
-            m = new Media(motor(), p.getFileDescriptor()); CountDownLatch leu = new CountDownLatch(1);
-            m.setEventListener((e) -> { if (e.type == IMedia.Event.ParsedChanged) leu.countDown(); });
-            if (!m.parseAsync(IMedia.Parse.ParseLocal | IMedia.Parse.ParseNetwork, 15000)) return null;
-            leu.await(16, TimeUnit.SECONDS);
-            return descrever(m, Dvd.eh(caminho));
-        } finally { if (m != null) { m.setEventListener(null); m.release(); } fechar(p); }
-    }
     private static String txt(String s) { return s == null ? "" : s.length() > 80 ? s.substring(0, 80) : s; }
     private static JSONObject descrever(IMedia m, boolean dvd) throws JSONException {
         JSONArray sons = new JSONArray(), legendas = new JSONArray(); JSONObject video = null;
@@ -88,7 +76,7 @@ final class Tocador {
     /* ---------- tocar (tudo aqui na linha principal) ---------- */
     private void dizer(int id, String tipo, Object... x) { try { JSONObject o = new JSONObject().put("id", id).put("tipo", tipo); for (int i = 0; i < x.length; i += 2) o.put((String) x[i], x[i + 1]); aviso.de(o); } catch (JSONException e) { Log.w("MTV", e); } }
 
-    void tocar(int id, String caminho, double t, int audio, int legenda, double ritmo, int volume, boolean parado) {
+    void tocar(int id, String caminho, double t, int audio, String idioma, int legenda, double ritmo, int volume, boolean parado) {
         parar(); final int minha = vez = id; abriu = false;
         new Thread(() -> {                                      // abrir no cartão pode demorar
             ParcelFileDescriptor p = null; try { p = abrirArquivo(caminho); } catch (IOException e) { Log.w("MTV", e); }
@@ -96,16 +84,16 @@ final class Tocador {
             principal.post(() -> {
                 if (vez != minha) { fechar(q); return; }
                 if (q == null) { dizer(id, "erro", "qual", "arquivo"); return; }
-                comecar(id, q, Dvd.eh(caminho), t, audio, legenda, ritmo, volume, parado);
+                comecar(id, q, Dvd.eh(caminho), t, audio, idioma, legenda, ritmo, volume, parado);
             });
         }).start();
     }
-    private void comecar(int id, ParcelFileDescriptor p, boolean dvd, double t, int audio, int legenda, double ritmo, int volume, boolean parado) {
+    private void comecar(int id, ParcelFileDescriptor p, boolean dvd, double t, int audio, String idioma, int legenda, double ritmo, int volume, boolean parado) {
         aberto = p; IMedia m = new Media(motor(), p.getFileDescriptor());
         m.setHWDecoderEnabled(true, false); m.addOption(":file-caching=1000"); m.addOption(":fd-caching=1000");
         if (t > 0 && !dvd) m.addOption(":start-time=" + t);
         if (parado) m.addOption(":start-paused");
-        if (audio >= 0) m.addOption(":audio-track-id=" + audio);
+        if (audio >= 0) m.addOption(":audio-track-id=" + audio); else if (idioma.matches("[a-z]{2,3}")) m.addOption(":audio-language=" + idioma);
         if (legenda >= 0) m.addOption(":sub-track-id=" + legenda);
         final MediaPlayer x = mp = new MediaPlayer(motor()); x.setMedia(m); m.release();
         quadro.setVisibility(View.VISIBLE); quadro.setKeepScreenOn(true);
@@ -114,13 +102,15 @@ final class Tocador {
             if (mp != x) return;
             switch (e.type) {
                 case MediaPlayer.Event.Playing:
-                    if (!abriu) { abriu = true; if (legenda < 0) x.setSpuTrack(-1); x.setVolume(volume); if (ritmo != 1) x.setRate((float) ritmo); if (dvd && t > 0) x.setTime((long) (t * 1000)); contar(id, x, dvd); }
+                    if (!abriu) { abriu = true; if (legenda < 0) x.setSpuTrack(-1); x.setVolume(volume); if (ritmo != 1) x.setRate((float) ritmo); if (dvd && t > 0) x.setTime((long) (t * 1000)); contar(id, x, dvd, "abriu"); }
                     quadro.setKeepScreenOn(true); dizer(id, "play"); break;
                 case MediaPlayer.Event.Paused: quadro.setKeepScreenOn(false); dizer(id, "pause"); break;
                 case MediaPlayer.Event.Buffering: dizer(id, "enche", "p", Math.round(e.getBuffering())); break;
                 case MediaPlayer.Event.TimeChanged: dizer(id, "tempo", "t", e.getTimeChanged() / 1000.0); break;
                 case MediaPlayer.Event.LengthChanged: dizer(id, "dura", "d", e.getLengthChanged() / 1000.0); break;
-                case MediaPlayer.Event.ESAdded: if (legenda < 0 && abriu && semLegenda) x.setSpuTrack(-1); break;
+                case MediaPlayer.Event.ESAdded:          // no DVD e no TS as faixas aparecem aos poucos
+                    if (!abriu) break; if (semLegenda) x.setSpuTrack(-1);
+                    principal.removeCallbacksAndMessages(x); principal.postAtTime(() -> { if (mp == x) contar(id, x, dvd, "faixas"); }, x, SystemClock.uptimeMillis() + 400); break;
                 case MediaPlayer.Event.EndReached: quadro.setKeepScreenOn(false); dizer(id, "fim"); break;
                 case MediaPlayer.Event.EncounteredError: dizer(id, "erro", "qual", "formato"); break;
                 default:
@@ -129,9 +119,9 @@ final class Tocador {
         semLegenda = legenda < 0; x.play();
     }
     private boolean semLegenda = true;
-    private void contar(int id, MediaPlayer x, boolean dvd) {
+    private void contar(int id, MediaPlayer x, boolean dvd, String tipo) {
         IMedia m = x.getMedia(); if (m == null) return;
-        try { JSONObject i = descrever(m, dvd); dizer(id, "abriu", "d", Math.max(0, x.getLength()) / 1000.0, "info", i == null ? JSONObject.NULL : i); } catch (JSONException e) { Log.w("MTV", e); } finally { m.release(); }
+        try { JSONObject i = descrever(m, dvd); if (i != null) i.put("tocando", x.getAudioTrack()); dizer(id, tipo, "d", Math.max(0, x.getLength()) / 1000.0, "info", i == null ? JSONObject.NULL : i); } catch (JSONException e) { Log.w("MTV", e); } finally { m.release(); }
     }
     void pausar() { if (mp != null && mp.isPlaying()) mp.pause(); }
     void mandar(int id, String o, double n) {
@@ -151,7 +141,7 @@ final class Tocador {
     /** Quantas imagens e quantos trechos de som o VLC já mostrou: diz se o vídeo está mudo ou sem imagem. */
     JSONObject numeros() throws JSONException {
         IMedia m = mp == null ? null : mp.getMedia(); if (m == null) return null;
-        try { IMedia.Stats s = m.getStats(); return s == null ? null : new JSONObject().put("imagens", s.displayedPictures).put("perdidas", s.lostPictures).put("lidas", s.decodedVideo).put("sons", s.playedAbuffers).put("audio", mp.getAudioTrack()).put("legenda", mp.getSpuTrack()); } finally { m.release(); }
+        try { IMedia.Stats s = m.getStats(); return s == null ? null : new JSONObject().put("imagens", s.displayedPictures).put("sons", s.playedAbuffers).put("audio", mp.getAudioTrack()).put("legenda", mp.getSpuTrack()); } finally { m.release(); }
     }
     void parar() {
         vez = 0; final MediaPlayer x = mp; final ParcelFileDescriptor p = aberto; mp = null; aberto = null;

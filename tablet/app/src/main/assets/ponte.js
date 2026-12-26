@@ -8,14 +8,16 @@
   const tamanhos = new Map();                        // da última leitura da pasta: evita perguntar de novo arquivo por arquivo
 
   function tela(el) {
-    const s = { id: 0, caminho: "", t: 0, quando: 0, d: 0, tocando: false, parado: false, acabou: false, ritmo: 1, volume: 1, mudo: false, audio: -1, legenda: -1, atraso: 0, alvo: null, larg: 0 };
+    const s = { id: 0, caminho: "", t: 0, quando: 0, d: 0, tocando: false, parado: false, acabou: false, ritmo: 1, volume: 1, mudo: false, audio: -1, idioma: "", legenda: -1, atraso: 0, alvo: null, larg: 0 };
     const dizer = (nome) => el.dispatchEvent(new Event(nome)), mandar = (o, x) => { if (s.id) N.mandar(s.id, o, x); };
     const agora = () => { const t = s.tocando ? s.t + ((performance.now() - s.quando) / 1000) * s.ritmo : s.t; return Math.max(0, s.d ? Math.min(s.d, t) : t); };
     const marcar = (t) => { s.t = t; s.quando = performance.now(); };
     const nivel = () => Math.round((s.mudo ? 0 : s.volume) * 100);
-    const iniciar = (t) => { s.id = ++n; s.acabou = false; s.tocando = false; s.alvo = null; s.foi = [s.audio, s.legenda]; marcar(t); atual = { id: s.id, ouvir }; N.tocar(s.id, s.caminho, t, s.audio, s.legenda, s.ritmo, nivel(), s.parado); };
+    const iniciar = (t) => { s.id = ++n; s.acabou = false; s.tocando = false; s.alvo = null; s.foi = [s.audio, s.legenda]; marcar(t); atual = { id: s.id, ouvir }; N.tocar(s.id, s.caminho, t, s.audio, s.idioma, s.legenda, s.ritmo, nivel(), s.parado); };
     function ouvir(x) {
-      if (x.tipo === "abriu") { if (x.d) s.d = x.d; el.info = x.info; s.larg = x.info?.video ? x.info.video.l || 1 : 0; if (s.audio !== s.foi[0]) mandar("audio", s.audio); if (s.legenda !== s.foi[1]) mandar("legenda", s.legenda); if (s.atraso) mandar("atraso", s.atraso); dizer("loadedmetadata"); }
+      if (x.info && (x.tipo === "abriu" || x.tipo === "faixas")) { el.info = x.info; infos.set(s.caminho, x.info); }
+      if (x.tipo === "faixas") dizer("faixas");
+      else if (x.tipo === "abriu") { if (x.d) s.d = x.d; s.larg = x.info?.video ? x.info.video.l || 1 : 0; if (s.audio !== s.foi[0]) mandar("audio", s.audio); if (s.legenda !== s.foi[1]) mandar("legenda", s.legenda); if (s.atraso) mandar("atraso", s.atraso); dizer("loadedmetadata"); }
       else if (x.tipo === "dura") { if (x.d > 0) s.d = x.d; }
       else if (x.tipo === "play") { marcar(s.t); s.tocando = true; s.parado = false; dizer("play"); dizer("playing"); }
       else if (x.tipo === "pause") { marcar(agora()); s.tocando = false; s.parado = true; dizer("pause"); }
@@ -33,7 +35,7 @@
       volume: { get: () => s.volume, set: (x) => { s.volume = x; mandar("volume", nivel()); } }, muted: { get: () => s.mudo, set: (x) => { s.mudo = x; mandar("volume", nivel()); } }
     });
     return Object.assign(el, {
-      abrir(caminho, { t = 0, audio = null, legenda = null } = {}) { Object.assign(s, { caminho, d: 0, parado: false, audio: audio ?? -1, legenda: legenda ?? -1 }); iniciar(t); },
+      abrir(caminho, { t = 0, audio = null, idioma = "", legenda = null } = {}) { Object.assign(s, { caminho, d: 0, parado: false, audio: audio ?? -1, idioma, legenda: legenda ?? -1 }); iniciar(t); },
       async play() { if (s.acabou) iniciar(0); else mandar("play", 0); }, pause() { mandar("pause", 0); }, load() { if (atual?.id === s.id) atual = null; if (s.id) N.parar(); s.id = 0; s.tocando = false; },
       usarAudio(i) { s.audio = i; mandar("audio", i); }, usarLegenda(i) { s.legenda = i ?? -1; mandar("legenda", s.legenda); }, atrasar(x) { s.atraso = x; mandar("atraso", x); }
     });
@@ -45,7 +47,7 @@
     escolher: () => pedir("escolher").catch((e) => { if (e.message === "cancelado") return null; throw e; }),
     async listar() { const r = await pedir("listar"); tamanhos.clear(); for (const [c, t, d] of r.achados) tamanhos.set(c, { tamanho: t, data: d }); return { achados: [...tamanhos.keys()], erros: r.erros }; },
     info: async (c) => tamanhos.get(c) || pedir("info", c),
-    video: async (c) => { if (!infos.has(c)) { const i = await pedir("video", c); if (i) infos.set(c, i); return i; } return infos.get(c); },
+    video: async (c) => infos.get(c) || null,             // o VLC só conta as faixas quando abre o vídeo: chegam pelo elemento, em "info"
     foto: (c, l) => pedir("foto", c, l), salvar: (nome, texto) => pedir("salvar", nome, texto),
     /** Um pedaço do arquivo. O aplicativo não usa Range: o endereço já diz de onde até onde. */
     trecho: async (c, de, ate) => { const r = await fetch(`midia/${c.split("/").map(encodeURIComponent).join("/")}?de=${de}${ate === undefined ? "" : "&ate=" + ate}`); if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }

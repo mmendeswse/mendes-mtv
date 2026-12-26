@@ -90,7 +90,6 @@ public class Principal extends Activity {
                     switch (o) {
                         case "listar": if (!arq.tem()) recusar(id, "sem pasta"); else responder(id, arq.listar()); break;
                         case "info": responder(id, arq.info(a.getString(0))); break;
-                        case "video": responder(id, toca.info(a.getString(0))); break;
                         case "foto": responder(id, toca.foto(a.getString(0), a.getInt(1))); break;
                         case "escolher": runOnUiThread(() -> escolher(id)); break;
                         case "salvar": { String nome = a.getString(0), texto = a.getString(1); runOnUiThread(() -> salvar(id, nome, texto)); break; }
@@ -100,8 +99,8 @@ public class Principal extends Activity {
                 } catch (Exception e) { Log.w("MTV", o, e); recusar(id, String.valueOf(e.getMessage())); }
             });
         }
-        @JavascriptInterface public void tocar(int id, String caminho, double t, int audio, int legenda, double ritmo, int volume, boolean parado) {
-            runOnUiThread(() -> { if (isDestroyed()) return; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE); toca.tocar(id, caminho, t, audio, legenda, ritmo, volume, parado); });
+        @JavascriptInterface public void tocar(int id, String caminho, double t, int audio, String idioma, int legenda, double ritmo, int volume, boolean parado) {
+            runOnUiThread(() -> { if (isDestroyed()) return; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE); toca.tocar(id, caminho, t, audio, idioma, legenda, ritmo, volume, parado); });
         }
         @JavascriptInterface public void mandar(int id, String o, double n) { runOnUiThread(() -> toca.mandar(id, o, n)); }
         @JavascriptInterface public void parar() { runOnUiThread(() -> { toca.parar(); setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); }); }

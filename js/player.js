@@ -48,12 +48,13 @@ export async function tocar(v, { doInicio = false } = {}) {
   window.addEventListener("pagehide", guardar, sig);
 
   video.addEventListener("loadedmetadata", () => {
-    if (pc?.tablet) { if (!eu.info) conhecer(eu, video.info); return; }
+    if (pc?.tablet) return faixasDoVLC(eu);
     if (eu.volta != null) { video.currentTime = eu.volta; eu.volta = null; return; }       // trocou de áudio: segue do mesmo ponto
     const t = progresso[v.chave]?.t || 0;
     if (!eu.conv && !doInicio && t > 5 && t < video.duration - 20) video.currentTime = t;
     if (!video.videoWidth) falhou("imagem");
   }, sig);
+  video.addEventListener("faixas", () => faixasDoVLC(eu), sig);
   video.addEventListener("timeupdate", () => {
     tempoNaTela();
     if (Math.abs(video.currentTime - eu.salvo) > 5) { eu.salvo = video.currentTime; guardar(); }
@@ -82,7 +83,7 @@ export async function tocar(v, { doInicio = false } = {}) {
     if (pc) { $(".girando", p).hidden = false; const ver = () => pc.video(v.arquivo.caminho).catch(() => null), i = (await ver()) || (await ver()); if (a !== eu) return; conhecer(eu, i); }
     else { const l = await lerAudios(f); if (a !== eu) return; if (l.length) { eu.arquivo = f; Object.assign(eu, faixasDeSom(v, { audios: l })); if (!comum(eu.audio) && !escolhido(v)) eu.audio = eu.audios.find(comum) || eu.audio; audioNaTela(); } }
     const t = progresso[v.chave]?.t || 0;
-    if (pc?.tablet) video.abrir(v.arquivo.caminho, { t: !doInicio && t > 5 && t < (eu.info?.dur || Infinity) - 20 ? t : 0, audio: eu.audio?.i });
+    if (pc?.tablet) video.abrir(v.arquivo.caminho, { t: !doInicio && t > 5 && t < (eu.info?.dur || Infinity) - 20 ? t : 0, audio: eu.audio?.i, idioma: escolhido(v)?.idioma });
     else if (eu.info && !tocaDireto(eu)) ligar(eu, {}, !doInicio && t > 5 && t < (eu.info.dur || Infinity) - 20 ? t : 0);
     else { eu.url = video.src = enderecoDe(eu.audios.length > 1 && eu.arquivo ? comAudio(f, eu.audios, eu.audio) : f); video.play().catch(() => {}); }     // lê aos poucos do disco, sem carregar o filme inteiro
   } catch (e) { if (a === eu) falhou("arquivo"); return; }
@@ -103,6 +104,13 @@ function conhecer(eu, info) {
   eu.info = info; Object.assign(eu, faixasDeSom(eu.v, info));
   eu.faixas.push(...nomear(info.legendas, "", "Legenda").map((l) => ({ rotulo: l.rotulo + (l.forcada ? " (forçada)" : "") + " · do vídeo", idioma: l.idioma, dentro: l.i, imagem: l.imagem })));
   audioNaTela();
+}
+/** No tablet, as faixas só são conhecidas com o vídeo já aberto, e no DVD chegam aos poucos. */
+function faixasDoVLC(eu) {
+  const i = eu.video.info, n = (x) => (x ? x.audios.length + x.legendas.length : 0); if (a !== eu || !i || n(i) <= n(eu.info)) return;
+  eu.faixas = eu.faixas.filter((x) => x.dentro === undefined); conhecer(eu, i);
+  if (eu.audio && eu.audio.i !== i.tocando) eu.video.usarAudio(eu.audio.i);
+  legendaSozinha(eu); perguntarAudio(eu);
 }
 function audioNaTela() { const b = $(".p-audio", caixa()); b.hidden = a.audios.length < 2; b.textContent = "Áudio: " + (a.audio?.rotulo || ""); if (!$(".p-menu", caixa()).hidden) menu(true); }
 /** Vídeo com mais de um áudio e nada escolhido ainda nesta série: pergunta no canto, com o vídeo já tocando. */

@@ -29,7 +29,7 @@ const fim = Buffer.alloc(8); fim.writeDoubleBE(indice.length); fs.writeFileSync(
 adb("install", "-r", "-g", apk);
 let cartao; for (let i = 0; i < 60 && !cartao; i++) { cartao = /public:\S+ mounted ([0-9A-F]{4}-[0-9A-F]{4})/.exec(sh("sm list-volumes all"))?.[1]; if (!cartao) await dormir(1000); }
 assert.ok(cartao, "sem cartão no tablet simulado: " + sh("sm list-volumes all")); console.log("cartão:", cartao);
-adb("push", P, `/storage/${cartao}/`); sh("cmd connectivity airplane-mode enable"); sh("logcat -c"); sh("settings put global hide_error_dialogs 1"); sh("settings put system user_rotation 1; settings put system accelerometer_rotation 0");
+adb("push", P, `/storage/${cartao}/`); sh("cmd connectivity airplane-mode enable"); sh("logcat -c"); sh("settings put global hide_error_dialogs 1; settings put secure immersive_mode_confirmations confirmed"); sh("settings put system user_rotation 0; settings put system accelerometer_rotation 0");
 let ws, c = 0;
 async function ligar() {
   sh(`am start -W -n ${APP}/.Principal`); ws?.close(); let alvo;
@@ -74,6 +74,7 @@ assert.ok((await numeros()).legenda >= 0, "a legenda de dentro não ligou"); fot
 await rodar(`() => { document.querySelector("#player .tela").currentTime = 30; }`); await dormir(2500); let t = await tempo(); console.log("pulou para", t); assert.ok(t > 30 && t < 36);
 await rodar(`() => { document.querySelector("[data-p=play]").click(); }`); await dormir(1200); t = await tempo(); await dormir(1200); assert.equal(await tempo(), t, "não pausou");
 sh("input keyevent BACK"); await ate(`() => document.querySelector("#player").hidden`); await dormir(500); foto("voltou");
+r = await assistir("Up"); assert.equal(await rodar(`() => document.querySelector(".p-audio").textContent`), "Áudio: Português"); assert.equal(await rodar(`() => document.querySelector(".p-qual").hidden`), true); assert.equal((await numeros()).audio, depois.audio, "não lembrou o áudio"); sh("input keyevent BACK"); await dormir(800);
 await assistir("Heat"); r = await assistir("Disco"); await rodar(`() => { document.querySelector("#player .tela").currentTime = 25; }`); await dormir(3000); t = await tempo(); console.log("DVD pulou para", t); assert.ok(t > 22 && t < 32); assert.ok((await numeros()).imagens > 3); await assistir("Imagem");
 r = await assistir("Dark"); await rodar(`() => { document.querySelector("#player .tela").currentTime = 17; }`); await ate(`() => /E2/.test(document.querySelector(".p-painel:not([hidden]) h2")?.textContent || "")`); foto("a-seguir");
 await ate(`() => /assistir.*2$/.test(decodeURIComponent(location.hash)) && document.querySelector("#player .tela")?.currentTime > 1`, 30);
