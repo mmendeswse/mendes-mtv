@@ -31,7 +31,7 @@ export async function fazer(qual, f) {
 const recarregar = (texto) => { sessionStorage.setItem(RECADO, texto); location.reload(); };
 export async function levarParaHD() {
   const r = await fazer("hd", pc.levarParaHD); if (!r) return;
-  M.recado = r.ok ? `Pronto. O programa está no HD, em ${r.onde}. Lá, abra o “MENDES MTV”. Feche este programa antes.` : falha(r); mostrar();
+  M.recado = r.ok ? `Pronto. O programa está no HD, em ${r.onde}. Lá, abra o “Mendes MTV”. Feche este programa antes.` : falha(r); mostrar();
 }
 export async function copiarMidias() {
   const r = await fazer("aqui", pc.copiarMidias); if (!r || r.cancelou) return mostrar();
