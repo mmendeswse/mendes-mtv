@@ -70,6 +70,7 @@ function vestir(it) {
   const automatico = logoDe(f, T, T !== ajustes.titulos || !!v.titulo, it.titulo);
   it.automatico.logo = automatico; it.logo = v.logo === "nenhum" ? "" : v.logo || automatico; it.fundo = f?.fundo || ""; it.estudio = f?.estudio || "";
   it.ano = f?.ano || it.info.ano; it.nota = f?.nota || 0; it.minutos = f?.minutos || 0; it.generos = f?.generos || []; it.classificacao = f?.classificacao || "";
+  it.automatico.anime = it.generos.includes("Animação"); it.anime = v.anime ?? it.automatico.anime;       // animes e desenhos ficam só em Anime
   it.colecao = it.tipo === "filme" ? sequencia(f) : null;
   if (it.tipo === "serie") montarEpisodios(it); else montarFilme(it);
   return it;
@@ -225,10 +226,12 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
   if (faltaIdioma(f, g.info)) f = { ...f, idioma: await tmdb.idiomaDe(f.tipo || g.info.tipo, f.id) };
   B.fichas.set(k, f); await banco.gravarFicha(k, f);
 }
-/** Guarda o nome e a capa escolhidos; vazio volta ao automático. */
-export function mudarVisual(it, { titulo, poster, logo }) {
-  const x = {}; if (titulo && titulo !== it.automatico.titulo) x.titulo = titulo; if (poster && poster !== it.automatico.poster) x.poster = poster; if (logo) x.logo = logo;
-  for (const k of it.chaves) if (x.titulo || x.poster || x.logo) visuais[k] = x; else delete visuais[k];
+/** Animes e desenhos de um lado, filmes e séries do outro. */
+export const daSecao = (s) => B.itens.filter((i) => (s === "anime" ? i.anime : !i.anime && i.tipo === s));
+/** Guarda o nome, a capa, o logo e a seção escolhidos; vazio volta ao automático. */
+export function mudarVisual(it, { titulo, poster, logo, anime }) {
+  const x = {}; if (titulo && titulo !== it.automatico.titulo) x.titulo = titulo; if (poster && poster !== it.automatico.poster) x.poster = poster; if (logo) x.logo = logo; if (typeof anime === "boolean" && anime !== it.automatico.anime) x.anime = anime;
+  for (const k of it.chaves) if (Object.keys(x).length) visuais[k] = x; else delete visuais[k];
   const ok = banco.salvarVisuais(), k = [...it.chaves][0]; montar(); avisar("mudou"); avisar("completo", {});
   return ok === false ? null : B.itens.find((i) => i.chaves.has(k));
 }

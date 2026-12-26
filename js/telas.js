@@ -59,7 +59,7 @@ export function botaoAssistir(it) {
   return `<a class="botao forte" href="${endereco(v)}">${icone("play")}${esc(t)}</a>`;
 }
 /** redondo: só o sinal, como no cartão da prévia. */
-export const botaoLista = (it, redondo = false) => { const s = bib.naLista(it); if (redondo) return `<button class="botao bola" data-acao="lista" data-id="${esc(it.id)}" aria-pressed="${s}" aria-label="Minha lista" title="${s ? "Tirar da minha lista" : "Pôr na minha lista"}">${icone(s ? "certo" : "mais")}</button>`; return `<button class="botao" data-acao="lista" data-id="${esc(it.id)}" aria-pressed="${s}">${icone(s ? "certo" : "mais")}Minha lista</button>`; };
+export const botaoLista = (it, redondo = false) => { const s = bib.naLista(it); if (redondo) return `<button class="botao bola" data-acao="lista" data-id="${esc(it.id)}" aria-pressed="${s}" aria-label="Minha Lista" title="${s ? "Tirar da Minha Lista" : "Pôr na Minha Lista"}">${icone(s ? "certo" : "mais")}</button>`; return `<button class="botao" data-acao="lista" data-id="${esc(it.id)}" aria-pressed="${s}">${icone(s ? "certo" : "mais")}Minha Lista</button>`; };
 
 /* ---------- cartão que cresce com o mouse (js/previa.js) ---------- */
 export function previa(it, v, destino) {
@@ -89,14 +89,14 @@ export function destaque(n) {
 }
 export function inicio() {
   if (!destaques.some((i) => B.porId.has(i))) escolherDestaques();
-  const filmes = B.itens.filter((i) => i.tipo === "filme"), series = B.itens.filter((i) => i.tipo === "serie"), novos = [...B.itens].sort((a, b) => b.adicionado - a.adicionado);
+  const filmes = bib.daSecao("filme"), series = bib.daSecao("serie"), resto = B.itens.filter((i) => !i.anime), novos = [...B.itens].sort((a, b) => b.adicionado - a.adicionado);
   const nota = (l) => [...l].sort((a, b) => b.nota - a.nota || b.adicionado - a.adicionado);
   return (destaque(0) || `<div class="respiro"></div>`) + `<div class="fileiras">` +
     fileira("continuar", "Continuar assistindo", bib.continuar(), { edita: true }) +
-    fileira("lista", "Minha lista", bib.minhaLista(), { tudo: "#/lista", edita: true }) +
+    fileira("lista", "Minha Lista", bib.minhaLista(), { tudo: "#/lista", edita: true }) +
     fileira("novos", "Adicionados recentemente", novos) +
-    fileira("filmes", "Filmes", nota(filmes), { tudo: "#/filmes" }) + fileira("series", "Séries", nota(series), { tudo: "#/series" }) +
-    bib.generos(B.itens).filter(([, n]) => n >= 4).slice(0, 12).map(([g]) => fileira("g-" + g, g, nota(B.itens.filter((i) => i.generos.includes(g))))).join("") + "</div>" + rodape();
+    fileira("filmes", "Filmes", nota(filmes), { tudo: "#/filmes" }) + fileira("series", "Séries", nota(series), { tudo: "#/series" }) + fileira("anime", "Anime", nota(bib.daSecao("anime")), { tudo: "#/anime" }) +
+    bib.generos(resto).filter(([, n]) => n >= 4).slice(0, 12).map(([g]) => fileira("g-" + g, g, nota(resto.filter((i) => i.generos.includes(g))))).join("") + "</div>" + rodape();
 }
 export const rodape = () => `<footer class="rodape">Fichas e imagens do <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</footer>`;
 
