@@ -157,7 +157,7 @@ export async function completar({ tudo = false } = {}) {
     B.buscando = null; montar(); avisar("estado"); avisar("mudou");
     if (B.parou) avisar("parou", B.parou); else if (repetir) return completar(repetir);
   }
-  avisar("completo");
+  avisar("completo", { tudo });
 }
 async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
   const certo = certoDe(k, g.info); let f = B.fichas.get(k);
@@ -176,7 +176,7 @@ export async function corrigir(it, tipo, id) {
   for (const k of ks) correcoes[k] = `${tipo}:${id}`;
   banco.salvarCorrecoes();
   for (const k of ks) await buscarFicha(k, grupos.get(k), { renovar: true });
-  montar(); avisar("mudou"); avisar("completo");
+  montar(); avisar("mudou"); avisar("completo", {});
   return B.itens.find((i) => i.chaves.has(ks[0]));
 }
 

@@ -48,6 +48,8 @@ eles separam as listas, mas não têm senha.
 O TMDB só é procurado quando um título ainda não tem informação. Depois das fichas, o site baixa todas as capas,
 fotos e logotipos e guarda no aparelho; o andamento aparece no alto da tela. Quando a engrenagem mostrar **Tudo
 guardado**, em *Usar sem internet*, ele abre e funciona igual sem conexão, inclusive o ponto em que cada perfil parou.
+Quando o TMDB não tem a imagem de um episódio ou de um filme, o site abre o vídeo do HD, tira uma foto de um trecho e
+guarda. Nos formatos que o navegador não toca, usa o fundo ou a capa do título.
 Limpar os dados do navegador apaga essas cópias, e o site as baixa de novo quando houver internet.
 
 ### Outras visitas no computador
@@ -100,6 +102,7 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/perfis.js` | Perfis e editor de avatar (`dados/personagens.json` é a galeria, a mesma do app de finanças) |
 | `js/banco.js` | O que fica guardado no navegador, e o backup |
 | `js/imagens.js`, `js/guarda.js` | Baixam e guardam as imagens e as cópias do site |
+| `js/quadros.js` | Tira a foto dos vídeos que não têm imagem no TMDB |
 | `sw.js` | Entrega as cópias guardadas e abre o site sem internet |
 
 Testes: `node --test testes/*.test.mjs`. Ao criar um arquivo novo, inclua na lista do `sw.js`.

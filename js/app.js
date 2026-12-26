@@ -7,6 +7,7 @@ import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as perfis from "./perfis.js";
 import { I, guardarTudo, aoMudar } from "./imagens.js";
+import { Q, tirarQuadros, carregarQuadros, aoTirar } from "./quadros.js";
 const { B } = bib, tela = $("#tela");
 const filtros = {};
 
@@ -164,20 +165,27 @@ async function faixa() {
 let ultimo = 0;
 bib.eventos.addEventListener("mudou", () => { if (rota()[0] !== "assistir") desenhar({ manter: true }); if ($("#ajustes").open) estadoAjustes(); });
 bib.eventos.addEventListener("varrendo", (e) => { const a = $("#andamento"); if (a) a.textContent = `${plural(e.detail, "vídeo encontrado", "vídeos encontrados")} até agora.`; });
-bib.eventos.addEventListener("ficha", () => {
+function redesenharSePuder(ja) {
   // as capas vão aparecendo, sem atrapalhar quem já está mexendo
-  if (Date.now() - ultimo < 2500 || rota()[0] === "assistir" || tela.contains(document.activeElement) || $(".trilho:hover")) return;
-  ultimo = Date.now(); bib.montar(); desenhar({ manter: true });
-});
+  if (rota()[0] === "assistir" || (!ja && (Date.now() - ultimo < 2500 || tela.contains(document.activeElement) || $(".trilho:hover")))) return false;
+  ultimo = Date.now(); desenhar({ manter: true }); return true;
+}
+bib.eventos.addEventListener("ficha", () => { if (Date.now() - ultimo >= 2500) { bib.montar(); redesenharSePuder(); } });
 bib.eventos.addEventListener("parou", (e) => { if (e.detail === "rede") aviso("Sem conexão com o TMDB. As fichas que faltam serão buscadas na próxima visita."); faixa(); });
 function trabalho() {
-  const p = B.buscando, i = $("#trabalho"); i.hidden = !p && !B.varrendo && !(I.baixando && I.tem < I.total);
-  i.textContent = p ? `Buscando fichas: ${p.feito} de ${p.total}` : B.varrendo ? "Lendo a pasta…" : `Guardando imagens: ${I.tem} de ${I.total}`;
+  const p = B.buscando, i = $("#trabalho"); i.hidden = !p && !B.varrendo && !(I.baixando && I.tem < I.total) && !(Q.tirando && Q.total);
+  i.textContent = p ? `Buscando fichas: ${p.feito} de ${p.total}` : B.varrendo ? "Lendo a pasta…" : I.baixando && I.tem < I.total ? `Guardando imagens: ${I.tem} de ${I.total}` : `Tirando fotos dos vídeos: ${Q.feito} de ${Q.total}`;
 }
 /* Depois das fichas, guarda todas as imagens: da próxima vez o site abre igual, mesmo sem internet. */
-bib.eventos.addEventListener("completo", () => guardarTudo(B.itens));
-let quadro = 0;
-aoMudar(() => { quadro ||= setTimeout(() => { quadro = 0; trabalho(); if ($("#ajustes").open) estadoAjustes(); }, 200); });
+bib.eventos.addEventListener("completo", (e) => { guardarTudo(B.itens); tirarQuadros(e.detail); });
+let relogio = 0;
+const andou = () => { relogio ||= setTimeout(() => { relogio = 0; trabalho(); if ($("#ajustes").open) estadoAjustes(); }, 200); };
+aoMudar(andou);
+let novas = false;
+aoTirar((nova) => {
+  andou(); novas ||= nova;
+  if (novas && redesenharSePuder(!Q.tirando)) novas = false;
+});
 addEventListener("online", () => { if (B.itens.length) bib.completar(); });
 bib.eventos.addEventListener("estado", () => {
   trabalho();
@@ -211,7 +219,7 @@ function abrirAjustes(foco) {
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
       ${pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
-    <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Depois disso, capas, fotos, sinopses e o ponto em que cada perfil parou ficam neste aparelho.</p></section>
+    <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Se ele não tiver a imagem, o site tira uma foto do próprio vídeo. Depois disso, capas, fotos, sinopses e o ponto em que cada perfil parou ficam neste aparelho.</p></section>
     ${instalacao()}
     <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda todos os perfis, com progresso, lista e idiomas, e as correções. A chave do TMDB não vai no arquivo.</p></section>
     <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho, e o site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB. Se você procurar um personagem para o avatar, o que digitar vai para o AniList.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. MENDES MTV ${VERSAO}.</p></section></div>`;
@@ -222,7 +230,7 @@ function estadoAjustes() {
   const s = B.itens.filter((i) => i.tipo === "serie").length, sem = B.itens.filter((i) => !i.ficha).length;
   const falta = I.total - I.tem, ainda = plural(falta, "imagem", "imagens");
   $("#a-copia").textContent = !B.itens.length ? "Escolha a pasta para começar." : B.buscando ? "As imagens são guardadas depois das fichas." : I.baixando ? `Guardando imagens: ${I.tem} de ${I.total}. Deixe o site aberto até terminar.`
-    : !I.total ? "As capas ainda não foram buscadas." : !falta ? `Tudo guardado: ${plural(I.total, "imagem", "imagens")}. Pode usar sem internet.`
+    : !I.total ? "As capas ainda não foram buscadas." : !falta ? `Tudo guardado: ${plural(I.total, "imagem", "imagens")}. ${Q.tirando && Q.total ? `Tirando fotos dos vídeos sem imagem: ${Q.feito} de ${Q.total}.` : "Pode usar sem internet."}`
     : I.parou === "espaco" ? `Faltou espaço no aparelho para ${ainda}. Libere espaço e abra o site de novo.` : `Falta guardar ${ainda}. Continua sozinho quando houver internet.`;
   $("#a-pasta").textContent = B.varrendo ? "Lendo a pasta…" : !B.itens.length ? "Nenhuma pasta escolhida." : `“${B.nome}”: ${plural(B.itens.length - s, "filme", "filmes")} e ${plural(s, "série", "séries")}, ${plural(B.arquivos.length, "vídeo", "vídeos")}.${B.buscando ? ` Buscando fichas: ${B.buscando.feito} de ${B.buscando.total}.` : ajustes.chave && sem ? ` ${plural(sem, "título", "títulos")} sem ficha.` : ""}`;
 }
@@ -273,7 +281,7 @@ function corrigir(it) {
 }
 
 /* ---------- começo ---------- */
-try { await bib.carregar(); } catch (e) { console.warn(e); aviso("O navegador não deixou guardar dados. Saia da janela anônima para usar o MENDES MTV."); }
+try { await bib.carregar(); await carregarQuadros(); } catch (e) { console.warn(e); aviso("O navegador não deixou guardar dados. Saia da janela anônima para usar o MENDES MTV."); }
 perfis.iniciar((mudou) => {
   if (!mudou) return;
   for (const k of Object.keys(filtros)) delete filtros[k];
@@ -285,4 +293,5 @@ if ($("#quem").open && rota()[0] === "assistir") history.replaceState(null, "", 
 desenhar(); await faixa();
 if (B.pasta && (await bib.acesso(false).catch(() => "")) === "granted") atualizar(); else if (B.itens.length) bib.completar();
 if (B.itens.length) navigator.storage?.persist?.();     // pede ao navegador para não apagar o que foi guardado
+navigator.serviceWorker?.addEventListener("controllerchange", () => { if (rota()[0] !== "assistir") desenhar({ manter: true }); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then((r) => r.active.postMessage("conferir")).catch(() => {});
