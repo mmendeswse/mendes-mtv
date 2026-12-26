@@ -1,4 +1,4 @@
-/* O único lugar que fala com o disco. Leitura; só pede para gravar quando a pessoa manda converter o som, e só cria arquivo novo.
+/* O único lugar que fala com o disco. Leitura; só pede para gravar quando um vídeo está sem som (js/conversor.js), e só cria arquivo novo.
    A futura versão de computador troca este arquivo por outro com as mesmas funções. */
 import { EH_VIDEO, EH_LEGENDA, pastaIgnorada, arquivoIgnorado } from "./nomes.js";
 
@@ -70,6 +70,7 @@ export async function abrir(raiz, caminho) {
 }
 
 /** Para o conversor de som. Precisa vir de um clique. */
+export const podeGravarJa = async (raiz) => (await raiz.queryPermission({ mode: "readwrite" })) === "granted";
 export const permissaoDeGravar = async (raiz) => (await raiz.queryPermission({ mode: "readwrite" })) === "granted" || (await raiz.requestPermission({ mode: "readwrite" })) === "granted";
 /** Cria um arquivo novo; nunca passa por cima de um que já tenha conteúdo. */
 export async function criar(raiz, caminho) {

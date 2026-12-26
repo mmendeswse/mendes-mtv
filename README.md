@@ -43,6 +43,11 @@ perfil tem a sua lista, o “Continuar assistindo”, os vistos e os idiomas. A 
 Com mais de um perfil, o site pergunta “Quem vai assistir?” ao abrir. Os perfis ficam neste aparelho e vão no backup;
 eles separam as listas, mas não têm senha.
 
+### Sequências
+
+Filme que faz parte de uma sequência ganha um selo na capa, como **Parte 2 de 3**. Na página dele, **Ordem para assistir** mostra a
+coleção toda na ordem de lançamento, com o que já foi visto e o que não está no HD.
+
 ### Sem internet
 
 O TMDB só é procurado quando um título ainda não tem informação. Depois das fichas, o site baixa todas as capas,
@@ -84,7 +89,8 @@ O navegador não toca som AC-3 nem DTS. Há dois jeitos de resolver no computado
 `Nome [AAC].mkv` (ou `.mp4`) ao lado do original, com a mesma imagem e o som em AAC estéreo. O site passa a usar a cópia, e
 o original continua no HD. Cada cópia ocupa quase o mesmo espaço do original.
 
-- **Um vídeo por vez, no site:** abra o vídeo e aperte **Converter o som**. O Chrome pede permissão para gravar na pasta.
+- **Um vídeo por vez, no site:** é só abrir o vídeo. O site converte sozinho e começa a tocar quando a cópia fica pronta.
+  Na primeira vez, o Chrome pede permissão para gravar na pasta; com **Permitir em todas as visitas**, não pergunta mais.
   Deixe a aba aberta até terminar.
 - **A pasta inteira, no Windows:** baixe o [`converter-som.cmd`](https://mmendeswse.github.io/mendes-mtv/programa/converter-som.cmd),
   dê dois cliques e escolha a pasta. Na primeira vez ele baixa o FFmpeg. Se fechar no meio, abra de novo: ele continua de
@@ -94,7 +100,7 @@ No iPad, converta antes no computador.
 
 ## Privacidade
 
-- Os vídeos nunca saem do aparelho. O site só lê a pasta; pede para gravar apenas em **Converter o som**, e só cria a cópia nova.
+- Os vídeos nunca saem do aparelho. O site só lê a pasta; pede para gravar apenas para criar a cópia com som, e nunca altera um vídeo seu.
 - Para achar capas e sinopses, o **nome e o ano** de cada título vão para a busca do TMDB. Sem chave, nada é enviado.
 - A chave, o progresso e a lista ficam no navegador. A chave não entra no backup nem neste repositório.
 - Os personagens do avatar vêm do AniList. O que você digitar na busca de personagens vai para lá.

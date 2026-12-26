@@ -24,3 +24,9 @@ test("lista de imagens: sem repetir, capas primeiro, só episódios que existem 
   const l = imagensDe([{ tipo: "serie", ficha: { en: { poster: "/a.jpg", logo: "" }, pt: { poster: "/a.jpg", logo: "/l.png" }, fundo: "/f.jpg", elenco: [{ foto: "/e.jpg" }, { foto: "" }] }, videos: [{ foto: "/s1.jpg" }, { foto: "" }] }, { tipo: "filme", ficha: null, videos: [] }]);
   assert.deepEqual(l.map((u) => u.replace("https://image.tmdb.org/t/p", "")), ["/w500/a.jpg", "/w500/l.png", "/w1280/f.jpg", "/w300/s1.jpg", "/w185/e.jpg"]);
 });
+test("coleção: ordem de lançamento, sem o que ainda não saiu", async () => {
+  const p = (id, d, title) => ({ id, release_date: d, title, original_title: title });
+  globalThis.fetch = async (u) => { const pt = new URL(u).searchParams.get("language") === "pt-BR"; return new Response(JSON.stringify({ name: pt ? "De Volta para o Futuro: Coleção" : "Back to the Future Collection", parts: [p(3, "1990-05-25", "C"), p(1, "1985-07-03", pt ? "A pt" : "A"), p(9, "", "X"), p(8, "2999-01-01", "Y"), p(2, "1989-11-22", "B")] })); };
+  const { colecao } = await import("../js/tmdb.js"), c = await colecao(264);
+  assert.deepEqual([c.pt, c.en, c.partes.map((x) => x.id), c.partes[0].pt.titulo, c.partes[0].en.titulo], ["De Volta para o Futuro", "Back to the Future", [1, 2, 3], "A pt", "A"]);
+});

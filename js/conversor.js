@@ -7,6 +7,13 @@ export const C = { atual: null, fila: [], fracao: 0 };
 let avisar = () => {}, parar = null;
 export const aoConverter = (f) => { avisar = f; };          // recebe { v, pronto } ou { v, erro } no fim; nada durante
 export const podeConverter = () => !!bib.B.pasta && !bib.B.pasta.mapa && pasta.temVLC() && "createWritable" in (window.FileSystemFileHandle?.prototype || {});
+const desistiu = new Set();                          // falhou ou a pessoa cancelou: não começa sozinho de novo
+/** Começa sem perguntar nada, se já houver permissão ou se o clique que abriu o vídeo ainda valer para o Chrome perguntar. */
+export async function converterSozinho(v) {
+  if (!podeConverter() || desistiu.has(v.chave)) return false;
+  try { if ((await pasta.podeGravarJa(bib.B.pasta)) || navigator.userActivation?.isActive) return await converter(v); } catch (e) { console.warn(e); }
+  return false;
+}
 export const naFila = (v) => C.atual?.chave === v.chave || C.fila.some((x) => x.chave === v.chave);
 
 /** Precisa vir de um clique: o Chrome pergunta se o site pode gravar na pasta. */
@@ -16,6 +23,7 @@ export async function converter(v) {
   C.fila.push(v); avisar(); if (!C.atual) rodar(); return true;
 }
 export function cancelar(v) {
+  desistiu.add(v.chave);
   if (C.atual?.chave === v.chave) parar?.(); else { C.fila = C.fila.filter((x) => x.chave !== v.chave); avisar(); }
 }
 async function rodar() {
@@ -25,7 +33,7 @@ async function rodar() {
       await umArquivo(v.arquivo.caminho);
       while (bib.B.varrendo) await new Promise((ok) => setTimeout(ok, 300));
       await bib.atualizar(); fim = { v, pronto: true };
-    } catch (e) { console.warn(e); fim = { v, erro: e.name === "Cancelado" ? "" : e.name === "QuotaExceededError" ? "Não há espaço no HD para a cópia." : e.name === "Existe" ? "Já existe uma cópia com esse nome na pasta." : navigator.onLine === false && !(await temFerramenta()) ? "Na primeira vez, o conversor precisa de internet." : "Não consegui converter este arquivo." }; }
+    } catch (e) { console.warn(e); desistiu.add(v.chave); fim = { v, erro: e.name === "Cancelado" ? "" : e.name === "QuotaExceededError" ? "Não há espaço no HD para a cópia." : e.name === "Existe" ? "Já existe uma cópia com esse nome na pasta." : navigator.onLine === false && !(await temFerramenta()) ? "Na primeira vez, o conversor precisa de internet." : "Não consegui converter este arquivo." }; }
     C.atual = null; avisar(fim);
   }
 }

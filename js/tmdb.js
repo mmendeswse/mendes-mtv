@@ -71,8 +71,19 @@ export async function ficha(tipo, id) {
     classificacao: (br?.rating || br?.release_dates?.map((x) => x.certification).find(Boolean) || "").trim(),
     elenco: (pt.credits?.cast || []).slice(0, 12).map((c) => ({ nome: c.name, papel: c.character || "", foto: c.profile_path || "" })),
     por: tipo === "serie" ? (pt.created_by || []).map((c) => c.name) : (pt.credits?.crew || []).filter((c) => c.job === "Director").map((c) => c.name),
-    temporadas: {}
+    temporadas: {}, ...(tipo === "filme" ? { colecao: pt.belongs_to_collection?.id || null } : {})
   };
+}
+/** Só a coleção de um filme cuja ficha foi guardada antes de o site mostrar sequências. */
+export const colecaoDe = async (id) => (await pedir(`/movie/${id}`, { language: "pt-BR" }))?.belongs_to_collection?.id || null;
+/** Os filmes de uma coleção já lançados, na ordem de lançamento. */
+export async function colecao(id, hoje = new Date().toISOString().slice(0, 10)) {
+  const [pt, en] = await Promise.all(["pt-BR", "en-US"].map((language) => pedir(`/collection/${id}`, { language })));
+  const nomes = new Map((en?.parts || []).map((p) => [p.id, p]));
+  const partes = (pt?.parts || []).filter((p) => p.release_date && p.release_date <= hoje).sort((a, b) => a.release_date.localeCompare(b.release_date))
+    .map((p) => { const e = nomes.get(p.id) || p; return { id: p.id, ano: +p.release_date.slice(0, 4), original: p.original_title || "", en: { titulo: e.title || "", poster: e.poster_path || "" }, pt: { titulo: p.title || "", poster: p.poster_path || "" } }; });
+  const limpo = (n) => (n || "").replace(/\s*[-–:]?\s*[([]?\s*(coleção|collection)\s*[)\]]?\s*$/i, "").replace(/^coleção\s+/i, "");
+  return { em: Date.now(), pt: limpo(pt?.name), en: limpo(en?.name), partes };
 }
 export async function temporada(id, n) {
   const [pt, en] = await Promise.all(["pt-BR", "en-US"].map((language) => pedir(`/tv/${id}/season/${n}`, { language })));

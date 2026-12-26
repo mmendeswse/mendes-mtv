@@ -51,8 +51,16 @@ function vestir(it) {
   it.sinopse = s.sinopse || s2.sinopse; it.sinopseReserva = !s.sinopse && !!s2.sinopse; it.slogan = s.slogan;
   it.poster = t.poster || o.poster; it.logo = T === "original" ? "" : t.logo; it.fundo = f?.fundo || "";
   it.ano = f?.ano || it.info.ano; it.nota = f?.nota || 0; it.minutos = f?.minutos || 0; it.generos = f?.generos || []; it.classificacao = f?.classificacao || "";
+  it.colecao = it.tipo === "filme" ? sequencia(f) : null;
   if (it.tipo === "serie") montarEpisodios(it); else montarFilme(it);
   return it;
+}
+/** Em que parte da sequência este filme está: { nome, parte, partes }. Coleção de um filme só não conta. */
+function sequencia(f) {
+  const c = f?.colecao && B.fichas.get("colecao:" + f.colecao), i = c ? c.partes.findIndex((p) => p.id === f.id) : -1;
+  if (i < 0 || c.partes.length < 2) return null;
+  const T = ajustes.titulos, o = T === "pt" ? "en" : "pt", l = T === "pt" ? "pt" : "en";
+  return { nome: c[l] || c[o], parte: i + 1, partes: c.partes.map((p) => ({ id: p.id, ano: p.ano, titulo: (T === "original" && p.original) || p[l].titulo || p[o].titulo, poster: p[l].poster || p[o].poster })) };
 }
 function montarFilme(it) {
   // cada arquivo é uma versão; partes (CD1, CD2) formam uma sequência
@@ -136,6 +144,18 @@ function faltaTemporada(f, g, tudo) {
   if (!f.id || f.tipo === "filme") return [];
   return [...g.temporadas].filter(([t, eps]) => !f.temporadas?.[t] || (eps.some((e) => !f.temporadas[t][e]) && (tudo || Date.now() - (f.conferida?.[t] || f.em) > 7 * DIA))).map(([t]) => t);
 }
+/** Filme com a sequência ainda não buscada, ou que não aparece na coleção guardada (procura de novo depois de uma semana). */
+function faltaColecao(f, info, tudo) {
+  if (!f.id || (f.tipo || info.tipo) !== "filme" || f.colecao === null) return false;
+  if (f.colecao === undefined) return true;
+  const c = B.fichas.get("colecao:" + f.colecao);
+  return !c || ((tudo || !c.partes.some((p) => p.id === f.id)) && Date.now() - c.em > (tudo ? DIA : 7 * DIA));
+}
+const colecoes = new Map();                          // dois filmes da mesma coleção não a pedem duas vezes
+function pegarColecao(id) {
+  if (!colecoes.has(id)) colecoes.set(id, tmdb.colecao(id).then(async (c) => { B.fichas.set("colecao:" + id, c); await banco.gravarFicha("colecao:" + id, c); }).finally(() => colecoes.delete(id)));
+  return colecoes.get(id);
+}
 /** Vai ao TMDB só pelo que ainda não tem informação; o que já foi achado fica guardado e não é pedido de novo. */
 export async function completar({ tudo = false } = {}) {
   if (B.buscando) { repetir = { tudo: tudo || !!repetir?.tudo }; return; }       // a pasta mudou no meio: confere de novo no fim
@@ -143,7 +163,7 @@ export async function completar({ tudo = false } = {}) {
   const fila = [];
   if (ajustes.chave && navigator.onLine !== false) for (const [k, g] of juntarGrupos()) {
     const f = B.fichas.get(k);
-    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length) fila.push([k, g]);
+    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length || faltaColecao(f, g.info, tudo)) fila.push([k, g]);
   }
   if (fila.length) {
     B.buscando = { feito: 0, total: fila.length }; B.parou = ""; avisar("estado");
@@ -170,6 +190,10 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
   for (const t of faltaTemporada(f, g, tudo)) {
     const eps = await tmdb.temporada(f.id, t);
     f = { ...f, temporadas: { ...f.temporadas, [t]: { ...f.temporadas?.[t], ...eps } }, conferida: { ...f.conferida, [t]: Date.now() } };
+  }
+  if (faltaColecao(f, g.info, tudo)) {
+    if (f.colecao === undefined) f = { ...f, colecao: await tmdb.colecaoDe(f.id) };
+    if (faltaColecao(f, g.info, tudo)) await pegarColecao(f.colecao);
   }
   B.fichas.set(k, f); await banco.gravarFicha(k, f);
 }
