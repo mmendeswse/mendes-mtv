@@ -41,74 +41,104 @@ export function escolher(obrigatorio = false) {
   if (!d.open) d.showModal();
 }
 
-/* ---------- editor ---------- */
+/* ---------- editar avatar: a mesma tela do app de finanças ---------- */
 let catalogo, relogio;
 const pegarCatalogo = () => catalogo ||= fetch("dados/personagens.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { catalogo = null; throw e; });
-const personagem = (x) => `<button type="button" data-img="${esc(x.u)}" data-nome="${esc(x.n)}" title="${esc(x.n)}"><img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span>${esc(x.n)}</span></button>`;
-const fila = (t, l) => `<h4>${esc(t)}</h4><div class="trilho">${l.map(personagem).join("")}</div>`;
+const op = (dados, dentro, nome = "", classe = "") => `<button type="button" class="av-op ${classe}" ${dados}><span class="av-img">${dentro}</span>${nome ? `<span class="av-nome">${esc(nome)}</span>` : ""}</button>`;
+const personagem = (x) => op(`data-img="${esc(x.u)}" data-nome="${esc(x.n)}" data-link="${esc(x.l || "")}" title="${esc(x.n)}"`, `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`, x.n);
+const grade = (l) => `<div class="av-grade">${l.map(personagem).join("")}</div>`;
+const secao = (t, h) => `<section class="av-secao"><h3>${t}</h3>${h}</section>`;
+const FOTO = "Sua foto", chaveDe = (a) => (a.img ? "i:" + (a.img.url || a.img.nome + a.img.src.length) : a.emoji ? "e:" + a.emoji : "inicial");
 
 function editar(p, obrigatorio) {
-  const d = $("#editar"), novo = !p, r = { nome: p?.nome || "", avatar: structuredClone(p?.avatar || { cor: CORES[perfis.todos.length % CORES.length][1] }) };
-  d.innerHTML = `<header><h2>${novo ? "Novo perfil" : "Editar perfil"}</h2><button class="redondo" data-e="fechar" aria-label="Fechar">${icone("fechar")}</button></header>
-    <form class="corpo"><section class="quem-sou"><div class="previa"></div><label><span>Nome</span><input name="nome" maxlength="30" required autocomplete="off" value="${esc(r.nome)}" placeholder="Nome de quem vai assistir"></label></section>
-    <section><h3>Cor de fundo</h3><div class="cores">${CORES.map(([n, c]) => `<button type="button" data-cor="${c}" style="--av:${c}" aria-label="${n}" title="${n}"></button>`).join("")}</div></section>
-    <section><h3>Foto ou emoji</h3><div class="acoes"><button type="button" class="botao" data-e="foto">Escolher foto</button><button type="button" class="botao" data-e="personagens">Ver personagens</button><button type="button" class="botao" data-e="inicial">Usar a inicial do nome</button></div><div class="emojis">${EMOJIS.map((x) => `<button type="button" data-emoji="${x}">${x}</button>`).join("")}</div></section>
-    <section><h3><label for="e-busca">Personagens</label></h3><input id="e-busca" type="search" placeholder="Buscar personagem ou anime" autocomplete="off"><div class="galeria" role="status">Carregando…</div></section>
-    <footer><button class="botao forte">Salvar</button>${!novo && perfis.todos.length > 1 ? `<button type="button" class="botao discreto" data-e="excluir">Excluir perfil</button>` : ""}</footer></form>`;
-  const previa = () => {
-    $(".previa", d).innerHTML = circulo(r, "grande"); const a = r.avatar;
-    $$("[data-cor], [data-emoji], [data-img]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.cor ? b.dataset.cor === a.cor : b.dataset.emoji ? !a.img && b.dataset.emoji === a.emoji : b.dataset.nome === a.img?.nome));
+  const d = $("#editar"), novo = !p, r = { nome: p?.nome || "", avatar: structuredClone(p?.avatar || {}) };
+  r.avatar.cor ||= novo ? CORES[perfis.todos.length % CORES.length][1] : "#a54bd8";
+  const estado = () => JSON.stringify([r.nome.trim(), r.avatar.cor, chaveDe(r.avatar)]), antes = estado();
+  let foto = r.avatar.img?.nome === FOTO ? r.avatar.img : null, salvando = false;
+  d.innerHTML = `<header class="av-barra"><button class="av-voltar" data-e="fechar" aria-label="Voltar">${icone("esq")}</button><h2>${novo ? "Novo perfil" : "Editar avatar"}</h2><button class="av-pronto" data-e="pronto">Pronto</button></header>
+    <div class="av-corpo"><div class="av-topo"></div><div class="av-conteudo">
+    ${secao('<label for="e-nome">Seu nome</label>', `<div class="av-busca"><input id="e-nome" name="nome" maxlength="30" autocomplete="off" value="${esc(r.nome)}" placeholder="Como quer ser chamado"></div>`)}
+    ${secao("Sua foto", '<div class="av-grade av-foto"></div>')}
+    ${secao('<label for="e-busca">Buscar</label>', `<div class="av-busca">${icone("busca")}<input id="e-busca" type="search" placeholder="Personagem ou anime, ex.: Luffy, Frieren, Naruto" autocomplete="off" enterkeyhint="search"></div><div class="av-achados" role="status"></div>`)}
+    <div class="av-galeria"></div>
+    ${secao("Emojis", `<div class="av-grade av-emojis">${op('data-e="inicial" aria-label="Inicial do nome"', "")}${EMOJIS.map((x) => op(`data-emoji="${x}"`, x)).join("")}</div>`)}
+    ${secao("Cor de fundo", `<div class="av-cores">${CORES.map(([n, c]) => `<button type="button" data-cor="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`).join("")}</div>`)}
+    ${!novo && perfis.todos.length > 1 ? `<div class="av-excluir"><button type="button" class="botao discreto" data-e="excluir">Excluir perfil</button></div>` : ""}
+    <p class="av-rodape">Personagens: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. O avatar vai junto no backup.</p></div></div>
+    <div class="av-confirmar" aria-live="polite" inert><span class="av-mini"></span><span class="av-escolha"></span><button class="botao forte" data-e="pronto">Usar</button></div>`;
+  const inicial = () => [...(r.nome.trim() || "Meu perfil")][0].toUpperCase();
+  const marcar = () => {
+    const a = r.avatar;
+    $$("[data-cor], [data-emoji], [data-img], [data-e=inicial], [data-e=usar-foto]", d).forEach((b) => { const s = b.dataset; b.setAttribute("aria-pressed", s.cor ? s.cor === a.cor : s.emoji ? !a.img && s.emoji === a.emoji : s.img ? s.img === a.img?.url || (!a.img?.url && s.nome === a.img?.nome) : s.e === "inicial" ? !a.img && !a.emoji : a.img === foto); });
   };
-  const g = $(".galeria", d), mostrar = (h) => { g.innerHTML = h; previa(); };
-  const populares = () => pegarCatalogo().then((c) => mostrar(fila("Mais populares", c.top) + c.series.map((s) => fila(s.t, s.l)).join(""))).catch(() => { g.textContent = "Os personagens aparecem quando houver internet."; });
-  $("[name=nome]", d).oninput = (e) => { r.nome = e.target.value; previa(); };
+  const previa = () => {
+    const a = r.avatar, t = $(".av-topo", d), mudou = estado() !== antes, anime = a.img && a.img.nome !== FOTO;
+    t.style.setProperty("--av-bg", a.img?.src ? `url("${a.img.src.replace(/["\\\n]/g, encodeURIComponent)}")` : "none"); d.style.setProperty("--av", a.cor);
+    t.innerHTML = `<div class="av-fundo"></div>${circulo(r, "gigante")}${anime && a.img.nome ? `<small>${esc(a.img.nome)} · AniList${a.img.link ? ` · <a href="${esc(a.img.link)}" target="_blank" rel="noopener">fonte</a>` : ""}</small>` : ""}`;
+    $("[data-e=inicial] .av-img", d).textContent = inicial();
+    $(".av-pronto", d).disabled = !mudou; const b = $(".av-confirmar", d); b.classList.toggle("on", mudou); b.inert = !mudou;
+    if (mudou) { $(".av-mini", d).innerHTML = circulo(r); $(".av-escolha", d).innerHTML = `<b>${esc(a.img ? a.img.nome : a.emoji ? "Emoji " + a.emoji : "Inicial do nome")}</b><small>toque em Usar para salvar</small>`; }
+    marcar();
+  };
+  const verFoto = () => { $(".av-foto", d).innerHTML = `<button type="button" class="av-op" data-e="foto"><span class="av-img av-enviar"><span>📷</span><small>Escolher foto</small></span></button>${foto ? op('data-e="usar-foto"', `<img src="${esc(foto.src)}" alt="">`, FOTO) : ""}`; };
+  const achados = (h) => { $(".av-achados", d).innerHTML = h; marcar(); }, dica = (t) => achados(`<p class="av-dica">${t}</p>`), DICA = "Digite o nome de um personagem ou de um anime.";
+  $("#e-nome", d).oninput = (e) => { r.nome = e.target.value; previa(); };
   $("#e-busca", d).oninput = (e) => {
-    const t = e.target.value.trim(); clearTimeout(relogio);
-    if (t.length < 2) return populares();
+    const t = e.target.value.trim(), vale = () => e.target.isConnected && e.target.value.trim() === t; clearTimeout(relogio);
+    if (t.length < 2) return dica(DICA);
     relogio = setTimeout(async () => {
-      g.textContent = "Procurando…";
-      try { const x = await buscarAniList(t); if (e.target.value.trim() === t) { if (x.l.length || x.anime) mostrar((x.l.length ? fila("Personagens", x.l) : "") + (x.anime ? fila(x.anime.t, x.anime.l) : "")); else g.textContent = "Nenhum personagem com esse nome."; } }
-      catch { if (e.target.value.trim() === t) g.textContent = "Não consegui falar com o AniList. Tente de novo daqui a pouco."; }
+      dica("Procurando…");
+      try { const x = await buscarAniList(t); if (vale()) { if (x.l.length || x.anime) achados((x.l.length ? grade(x.l) : "") + (x.anime ? `<h3 class="av-sub">Personagens de ${esc(x.anime.t)}</h3>${grade(x.anime.l)}` : "")); else dica("Nenhum personagem com esse nome."); } }
+      catch { if (vale()) dica("Não consegui falar com o AniList. Tente de novo daqui a pouco."); }
     }, 450);
   };
-  $("#e-busca", d).onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); };
-  let vez = 0;
-  d.onclick = async (e) => {
-    const b = e.target.closest("button"); if (!b) return; const s = b.dataset, minha = ++vez;
-    if (s.cor) { r.avatar.cor = s.cor; previa(); }
-    else if (s.emoji) { r.avatar = { cor: r.avatar.cor, emoji: s.emoji }; previa(); }
-    else if (s.e === "personagens") $("#e-busca", d).closest("section").scrollIntoView({ behavior: "smooth" });
-    else if (s.e === "inicial") { r.avatar = { cor: r.avatar.cor }; previa(); }
-    else if (s.img) {
-      r.avatar = { cor: r.avatar.cor, img: { src: s.img, nome: s.nome } }; previa();
-      const src = await fetch(s.img, { mode: "cors", referrerPolicy: "no-referrer" }).then((x) => x.blob()).then((x) => miniatura(x, 0.18)).catch(() => s.img);   // sem cópia, fica o endereço
-      if (minha === vez || r.avatar.img?.nome === s.nome) { if (r.avatar.img?.nome === s.nome) r.avatar.img.src = src; }
+  d.addEventListener("error", (e) => { if (e.target.matches?.(".av-op img")) e.target.closest(".av-op").hidden = true; }, { capture: true, signal: (d.fim = new AbortController()).signal });
+  d.onclose = () => d.fim.abort();
+  const concluir = async () => {
+    if (salvando) return; r.nome = r.nome.trim();
+    if (!r.nome) { aviso("Escreva o nome do perfil."); return $("#e-nome", d).focus(); }
+    const i = r.avatar.img; salvando = true;
+    if (i && !i.src.startsWith("data:")) {       // guarda uma cópia, para aparecer sem internet
+      $$("[data-e=pronto]", d).forEach((b) => { b.disabled = true; b.textContent = "Salvando…"; });
+      i.src = await fetch(i.src, { mode: "cors", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(8000) }).then((x) => { if (!x.ok) throw new Error(x.status); return x.blob(); }).then((x) => miniatura(x, 0.18)).catch(() => i.src);
+      if (!d.open) return;                       // fechou sem esperar: não salva
+      $$("[data-e=pronto]", d).forEach((b, n) => { b.disabled = false; b.textContent = n ? "Usar" : "Pronto"; });
     }
-    else if (s.e === "foto") {
-      const i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
-      i.onchange = async () => { try { r.avatar = { cor: r.avatar.cor, img: { src: await miniatura(i.files[0], 0.4), nome: "Sua foto" } }; previa(); } catch { aviso("Não consegui abrir essa imagem."); } };
-      i.click();
-    }
-    else if (s.e === "excluir") { $("footer", d).innerHTML = `<p>Excluir ${esc(nomeDe(p))}? A lista e o progresso deste perfil serão apagados.</p><button type="button" class="botao" data-e="confirmar">Excluir de vez</button><button type="button" class="botao discreto" data-e="manter">Manter</button>`; $("[data-e=manter]", d).focus(); }
-    else if (s.e === "manter") { d.close(); }
-    else if (s.e === "confirmar") { const era = p.id === perfis.atual; excluirPerfil(p.id); if (era && !obrigatorio) lembrar(); d.close(); botao(); if (era) avisar(true); escolher(obrigatorio); }
-    else if (s.e === "fechar") d.close();
-  };
-  $("form", d).onsubmit = (e) => {
-    e.preventDefault(); r.nome = r.nome.trim(); if (!r.nome) return $("[name=nome]", d).focus();
+    salvando = false;
     if (novo) { if (!criarPerfil(r)) return aviso("Não há espaço no navegador para mais um perfil."); }
-    else { const antes = { ...p }; Object.assign(p, r); if (!salvarPerfis()) { Object.assign(p, antes); return aviso("Não há espaço no navegador para essa imagem."); } }
+    else { const era = { ...p }; Object.assign(p, r); if (!salvarPerfis()) { Object.assign(p, era); return aviso("Não há espaço no navegador para essa imagem."); } }
     d.close(); botao(); if ($("#quem").open) escolher(obrigatorio);
   };
-  d.showModal(); previa(); populares();
-  if (novo || !r.nome) $("[name=nome]", d).focus();
+  $("#e-nome", d).onkeydown = (e) => { if (e.key === "Enter" && estado() !== antes) concluir(); };
+  d.onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return; const s = b.dataset, cor = r.avatar.cor;
+    if (s.e === "fechar" || s.e === "manter") return d.close();
+    if (salvando) return;
+    if (s.cor) { r.avatar.cor = s.cor; previa(); }
+    else if (s.emoji) { r.avatar = { cor, emoji: s.emoji }; previa(); }
+    else if (s.img) { r.avatar = { cor, img: { src: s.img, url: s.img, nome: s.nome, link: s.link } }; previa(); }
+    else if (s.e === "inicial") { r.avatar = { cor }; previa(); }
+    else if (s.e === "usar-foto") { r.avatar = { cor, img: foto }; previa(); }
+    else if (s.e === "pronto") concluir();
+    else if (s.e === "foto") {
+      const i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
+      i.onchange = async () => { try { foto = { src: await miniatura(i.files[0], 0.4), nome: FOTO }; r.avatar = { cor: r.avatar.cor, img: foto }; verFoto(); previa(); } catch { aviso("Não consegui abrir essa imagem."); } };
+      i.click();
+    }
+    else if (s.e === "excluir") { $(".av-excluir", d).innerHTML = `<p>Excluir ${esc(nomeDe(p))}? A lista e o progresso deste perfil serão apagados.</p><button type="button" class="botao" data-e="confirmar">Excluir de vez</button><button type="button" class="botao discreto" data-e="manter">Manter</button>`; $("[data-e=manter]", d).focus(); }
+    else if (s.e === "confirmar") { const era = p.id === perfis.atual; excluirPerfil(p.id); if (era && !obrigatorio) lembrar(); d.close(); botao(); if (era) avisar(true); escolher(obrigatorio); }
+  };
+  verFoto(); dica(DICA); d.showModal(); $(".av-corpo", d).scrollTop = 0; previa();
+  const g = $(".av-galeria", d);
+  pegarCatalogo().then((c) => { if (!g.isConnected) return; g.innerHTML = secao("Mais populares", grade(c.top)) + c.series.map((x) => secao(esc(x.t), grade(x.l))).join(""); marcar(); }).catch(() => { g.innerHTML = secao("Mais populares", '<p class="av-dica">Os personagens aparecem quando houver internet.</p>'); });
+  if (novo || !r.nome) $("#e-nome", d).focus(); else $(".av-voltar", d).focus();
 }
 
 async function buscarAniList(q) {
-  const query = `query($q:String){c:Page(perPage:24){characters(search:$q,sort:[SEARCH_MATCH,FAVOURITES_DESC]){name{full} image{large}}} m:Page(perPage:1){media(search:$q,type:ANIME,isAdult:false,sort:[SEARCH_MATCH,POPULARITY_DESC]){title{romaji english} characters(sort:[ROLE,FAVOURITES_DESC],perPage:20){nodes{name{full} image{large}}}}}}`;
+  const query = `query($q:String){c:Page(perPage:24){characters(search:$q,sort:[SEARCH_MATCH,FAVOURITES_DESC]){name{full} image{large} siteUrl}} m:Page(perPage:1){media(search:$q,type:ANIME,isAdult:false,sort:[SEARCH_MATCH,POPULARITY_DESC]){title{romaji english} characters(sort:[ROLE,FAVOURITES_DESC],perPage:20){nodes{name{full} image{large} siteUrl}}}}}`;
   const r = await fetch("https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query, variables: { q } }) });
   if (!r.ok) throw new Error(r.status);
-  const { data } = await r.json(), limpo = (l) => (l || []).filter((c) => c.image?.large && !/default\.(jpg|png)$/.test(c.image.large)).map((c) => ({ u: c.image.large, n: c.name.full || "" }));
+  const { data } = await r.json(), limpo = (l) => (l || []).filter((c) => c.image?.large && !/default\.(jpg|png)$/.test(c.image.large)).map((c) => ({ u: c.image.large, n: c.name.full || "", l: c.siteUrl || "" }));
   const m = data.m.media[0], l = m ? limpo(m.characters.nodes) : [];
   return { l: limpo(data.c.characters), anime: l.length ? { t: m.title.english || m.title.romaji, l } : null };
 }

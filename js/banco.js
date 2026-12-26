@@ -68,7 +68,11 @@ const objeto = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {})
 /** Só aceita o que o próprio site grava: um arquivo mexido não injeta endereço nem código. */
 export function avatarSeguro(a) {
   a = objeto(a); const r = {}, src = a.img?.src;
-  if (typeof src === "string" && /^(data:image\/(jpeg|png|webp);base64,[\w+/=]+|https:\/\/s4\.anilist\.co\/[\w\-./]+)$/.test(src)) r.img = { src, nome: String(a.img.nome || "").slice(0, 80) };
+  if (typeof src === "string" && /^(data:image\/(jpeg|png|webp);base64,[\w+/=]+|https:\/\/s4\.anilist\.co\/[\w\-./]+)$/.test(src)) {
+    r.img = { src, nome: String(a.img.nome || "").slice(0, 80) };
+    if (/^https:\/\/s4\.anilist\.co\/[\w\-./]+$/.test(a.img.url)) r.img.url = a.img.url;
+    if (/^https:\/\/anilist\.co\/[\w\-./]+$/.test(a.img.link)) r.img.link = a.img.link;
+  }
   if (typeof a.emoji === "string") r.emoji = a.emoji.slice(0, 16);
   if (/^#[0-9a-f]{6}$/i.test(a.cor)) r.cor = a.cor;
   return r;
