@@ -17,7 +17,7 @@ function interpretar(t) {
   const r = { formato: /^Input #0, (.+?), from/m.exec(t)?.[1] || "", dur: segundos(/Duration: ([\d:.]+)/.exec(t)?.[1]), video: null, audios: [], legendas: [] }; let atual = null;
   for (const l of t.split(/\r?\n/)) {
     if (/^(Output #|Stream mapping)/.test(l)) break;
-    const m = /^\s+Stream #0:(\d+)(?:\[0x([0-9a-f]+)\])?(?:\((\w+)\))?: (Video|Audio|Subtitle): (\w+)(.*)$/.exec(l);
+    const m = /^\s+Stream #0:(\d+)(?:\[0x([0-9a-f]+)\])?(?:\(([\w-]+)\))?: (Video|Audio|Subtitle): (\w+)(.*)$/.exec(l);
     if (m) {
       const [, i, id, idioma, tipo, codec, x] = m; atual = { i: +i, id: id ? parseInt(id, 16) : null, idioma: idioma && idioma !== "und" ? idioma : "", codec, titulo: "", padrao: /\(default\)/.test(x), forcada: /\(forced\)/.test(x) };
       if (tipo === "Video") { const d = /\b(\d{2,5})x(\d{2,5})\b/.exec(x); if (!r.video && d && !/attached pic/.test(x)) r.video = Object.assign(atual, { pix: /\b(yuv\w+|gray\w*|gbr\w+|rgb\w+|bgr\w+|pal8|nv12)\b/.exec(x)?.[1] || "", l: +d[1], a: +d[2] }); }

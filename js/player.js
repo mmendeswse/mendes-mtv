@@ -5,6 +5,7 @@ import { decodificar, lerLegenda } from "./legendas.js";
 import { urlArquivo, caminhoLocal } from "./nomes.js";
 import { temVLC, pc, enderecoDe } from "./pasta.js";
 import { converter, entende, nomear } from "./conversa.js";
+import { lerAudios, comAudio, comum } from "./faixas.js";
 import * as bib from "./biblioteca.js";
 
 let a = null;      // sessão atual: { v, url, falas, ... }
@@ -30,7 +31,7 @@ export async function tocar(v, { doInicio = false } = {}) {
         ${temVLC() ? `<button data-p="vlc" aria-label="Abrir no VLC" title="Abrir no VLC">${icone("fora")}</button>` : ""}
         <button data-p="pip" aria-label="Janela flutuante">${icone("janela")}</button><button data-p="tela" aria-label="Tela cheia">${icone("tela")}</button>
       </div></div>
-    <div class="p-menu" hidden></div><div class="p-painel" hidden></div>`;
+    <div class="p-menu" hidden></div><div class="p-qual" hidden></div><div class="p-painel" hidden></div>`;
   const video = eu.video = $("video", p), tempo = $(".p-tempo", p);
   video.volume = Math.min(1, Math.max(0, +ajustes.volume || 0));
   $(".falas", p).style.setProperty("--fala", ajustes.tamanhoLegenda / 100);
@@ -46,6 +47,7 @@ export async function tocar(v, { doInicio = false } = {}) {
   window.addEventListener("pagehide", guardar, sig);
 
   video.addEventListener("loadedmetadata", () => {
+    if (eu.volta != null) { video.currentTime = eu.volta; eu.volta = null; return; }       // trocou de áudio: segue do mesmo ponto
     const t = progresso[v.chave]?.t || 0;
     if (!eu.conv && !doInicio && t > 5 && t < video.duration - 20) video.currentTime = t;
     if (!video.videoWidth) falhou("imagem");
@@ -75,16 +77,18 @@ export async function tocar(v, { doInicio = false } = {}) {
   try {
     const f = await bib.arquivo(v.arquivo.caminho);
     if (a !== eu) return;
-    if (pc) { $(".girando", p).hidden = false; const i = await pc.video(v.arquivo.caminho).catch(() => null); if (a !== eu) return; conhecer(eu, i); }
+    if (pc) { $(".girando", p).hidden = false; const i = await pc.video(v.arquivo.caminho).catch(() => pc.video(v.arquivo.caminho)).catch(() => null); if (a !== eu) return; conhecer(eu, i); }
+    else { const l = await lerAudios(f); if (a !== eu) return; if (l.length) { eu.arquivo = f; Object.assign(eu, faixasDeSom(v, { audios: l })); if (!comum(eu.audio) && !escolhido(v)) eu.audio = eu.audios.find(comum) || eu.audio; audioNaTela(); } }
     const t = progresso[v.chave]?.t || 0;
     if (eu.info && !tocaDireto(eu)) ligar(eu, {}, !doInicio && t > 5 && t < (eu.info.dur || Infinity) - 20 ? t : 0);
-    else { eu.url = video.src = enderecoDe(f); video.play().catch(() => {}); }     // lê aos poucos do disco, sem carregar o filme inteiro
+    else { eu.url = video.src = enderecoDe(eu.audios.length > 1 && eu.arquivo ? comAudio(f, eu.audios, eu.audio) : f); video.play().catch(() => {}); }     // lê aos poucos do disco, sem carregar o filme inteiro
   } catch (e) { if (a === eu) falhou("arquivo"); return; }
-  desenharFala(eu); acordar(); legendaSozinha(eu);
+  desenharFala(eu); acordar(); legendaSozinha(eu); perguntarAudio(eu);
 }
 
 /* ---------- programa de computador: faixas e conversão ---------- */
 const grupoDe = (v) => [...v.item.chaves].sort()[0];
+const escolhido = (v) => audios[grupoDe(v)];
 /** Os áudios do arquivo e o que vai tocar: o que a pessoa já escolheu nesta série, ou o principal do arquivo. */
 export function faixasDeSom(v, info) {
   const q = audios[grupoDe(v)], l = nomear(info.audios, v.item.ficha?.idioma, "Áudio"), igual = (x) => q && (q.idioma ? x.idioma === q.idioma : x.titulo === q.titulo);
@@ -97,7 +101,14 @@ function conhecer(eu, info) {
   eu.faixas.push(...nomear(info.legendas, "", "Legenda").map((l) => ({ rotulo: l.rotulo + (l.forcada ? " (forçada)" : "") + " · do vídeo", idioma: l.idioma, dentro: l.i, imagem: l.imagem })));
   audioNaTela();
 }
-function audioNaTela() { const b = $(".p-audio", caixa()); b.hidden = a.audios.length < 2; b.textContent = "Áudio: " + (a.audio?.rotulo || ""); }
+function audioNaTela() { const b = $(".p-audio", caixa()); b.hidden = a.audios.length < 2; b.textContent = "Áudio: " + (a.audio?.rotulo || ""); if (!$(".p-menu", caixa()).hidden) menu(true); }
+/** Vídeo com mais de um áudio e nada escolhido ainda nesta série: pergunta no canto, com o vídeo já tocando. */
+function perguntarAudio(eu) {
+  if (eu.audios.length < 2 || escolhido(eu.v)) return;
+  const q = $(".p-qual", caixa()); q.hidden = false;
+  q.innerHTML = `<h2>Qual áudio você quer ouvir?</h2><div>${eu.audios.map((x, i) => `<button class="botao" data-p="audio" data-i="${i}" aria-pressed="${x === eu.audio}">${x === eu.audio ? icone("certo") : ""}${esc(x.rotulo)}</button>`).join("")}</div><p>${eu.v.item.tipo === "serie" ? "Vale para a série toda. " : ""}Para trocar depois, use o botão “Áudio”.</p>`;
+  setTimeout(() => { if (a === eu) q.hidden = true; }, 15000);
+}
 const DIRETO = /^(aac|mp3|opus|vorbis|flac)$/;
 export const tocaDireto = ({ info, audio, audios: l }) => /mp4|matroska/.test(info.formato) && entende(info.video) && (!audio || (audio === l[0] && DIRETO.test(audio.codec)));
 export const podeCopiar = (info) => entende(info.video) && !/avi/.test(info.formato);
@@ -108,9 +119,14 @@ function ligar(eu, op, t) {
   eu.url = eu.conv.url; if (!parado) video.play().catch(() => {});
 }
 function usarAudio(x) {
-  const eu = a; if (!x || x === eu.audio) return;
-  eu.audio = x; audios[grupoDe(eu.v)] = { idioma: x.idioma, titulo: x.titulo }; salvarAudios(); audioNaTela();
-  if (eu.conv) eu.conv.mudar({ audio: x.i }); else ligar(eu, {}, eu.video.currentTime);
+  const eu = a; if (!x) return;
+  const outro = x !== eu.audio; eu.audio = x; audios[grupoDe(eu.v)] = { idioma: x.idioma, titulo: x.titulo }; salvarAudios(); audioNaTela(); $(".p-qual", caixa()).hidden = true;
+  if (!outro) return;
+  if (eu.arquivo) {
+    const { video } = eu, parado = video.paused, ritmo = video.playbackRate; $(".p-painel", caixa()).hidden = true;
+    eu.volta = eu.volta ?? video.currentTime; eu.ouviu = false; eu.inicio = undefined; URL.revokeObjectURL(eu.url);
+    eu.url = video.src = enderecoDe(comAudio(eu.arquivo, eu.audios, x)); video.playbackRate = ritmo; if (!parado) video.play().catch(() => {});
+  } else if (eu.conv) eu.conv.mudar({ audio: x.i }); else ligar(eu, {}, eu.video.currentTime);
   legendaSozinha(eu);
 }
 /** Liga a legenda preferida. A de dentro do vídeo só entra sozinha quando o áudio está em outra língua. */
@@ -150,7 +166,7 @@ function comando(c, b) {
   else if (c === "seguir") $(".p-painel", caixa()).hidden = true;
   else if (c === "sair") sair();
   else if (c === "legenda") { const l = a.faixas[b.dataset.i]; if (l) usarLegenda(l); else { a.falas = []; a.faixa = null; if (a.conv?.op.queimar != null) a.conv.mudar({ queimar: null }); ajustes.legenda = ""; salvarAjustes(); } menu(true); }
-  else if (c === "audio") { usarAudio(a.audios[b.dataset.i]); menu(true); }
+  else if (c === "audio") { const m = !!b.closest(".p-menu"); usarAudio(a.audios[b.dataset.i]); if (m) menu(true); }
   else if (c === "carregar") carregarLegenda();
   else if (c === "atraso") { a.atraso = Math.round((a.atraso + +b.dataset.n) * 10) / 10; menu(true); }
   else if (c === "tamanho") { ajustes.tamanhoLegenda = Math.min(200, Math.max(60, ajustes.tamanhoLegenda + +b.dataset.n)); $(".falas", caixa()).style.setProperty("--fala", ajustes.tamanhoLegenda / 100); salvarAjustes(); menu(true); }
@@ -210,7 +226,7 @@ function menu(abrir) {
   const m = $(".p-menu", caixa()); m.hidden = !abrir; $("[data-p=menu]", caixa()).setAttribute("aria-expanded", abrir); acordar();
   if (!abrir) return;
   const op = (attr, texto, sim) => `<button ${attr} aria-pressed="${!!sim}">${sim ? icone("certo") : "<i></i>"}${esc(texto)}</button>`;
-  m.innerHTML = `${a.audios.length ? `<div class="p-faixas"><h3>Áudio</h3>${a.audios.map((x, i) => op(`data-p="audio" data-i="${i}"`, x.rotulo, a.audio === x)).join("")}</div>` : ""}<div class="p-faixas"><h3>Legendas</h3>${op('data-p="legenda" data-i="-1"', "Desligadas", !a.faixa)}${a.faixas.map((l, i) => op(`data-p="legenda" data-i="${i}"`, l.rotulo, a.faixa === l)).join("")}
+  m.innerHTML = `<div class="p-faixas"><h3>Áudio</h3>${a.audios.map((x, i) => op(`data-p="audio" data-i="${i}"`, x.rotulo, a.audio === x)).join("") || `<p class="ajuda">Não consegui ler os áudios deste arquivo.</p>`}</div><div class="p-faixas"><h3>Legendas</h3>${op('data-p="legenda" data-i="-1"', "Desligadas", !a.faixa)}${a.faixas.map((l, i) => op(`data-p="legenda" data-i="${i}"`, l.rotulo, a.faixa === l)).join("")}
     ${op('data-p="carregar"', "Abrir um arquivo…")}</div>
     <div><h3>Ajuste da legenda</h3><p class="passo"><span>Tempo</span><button data-p="atraso" data-n="-0.5" aria-label="Adiantar a legenda">−</button><b>${a.atraso.toLocaleString("pt-BR")} s</b><button data-p="atraso" data-n="0.5" aria-label="Atrasar a legenda">+</button></p>
     <p class="passo"><span>Tamanho</span><button data-p="tamanho" data-n="-10" aria-label="Diminuir">−</button><b>${ajustes.tamanhoLegenda}%</b><button data-p="tamanho" data-n="10" aria-label="Aumentar">+</button></p>

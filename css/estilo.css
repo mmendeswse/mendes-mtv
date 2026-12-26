@@ -259,6 +259,8 @@ summary { cursor: pointer; color: var(--texto); font-weight: 500; }
 .falas { position: absolute; inset: auto 6% 5%; text-align: center; pointer-events: none; font: 600 calc(clamp(18px, 2.7vw, 46px) * var(--fala, 1))/1.3 Gabarito, system-ui, sans-serif; text-shadow: 0 0 5px #000, 0 2px 3px #000, 0 0 12px rgb(0 0 0 / .8); transition: bottom .2s; }
 #player:not(.quieto) .falas { bottom: 128px; }
 .p-menu { position: absolute; right: clamp(14px, 2.6vw, 38px); bottom: 108px; display: flex; gap: 30px; max-width: calc(100vw - 28px); max-height: 66vh; overflow: auto; padding: 20px 22px; border-radius: 20px; background: rgb(22 22 28 / .94); border: 1px solid var(--linha); }
+.p-qual { position: absolute; right: clamp(14px, 2.6vw, 38px); bottom: 122px; width: min(430px, calc(100vw - 28px)); padding: 20px 22px; border-radius: 20px; background: rgb(22 22 28 / .94); border: 1px solid var(--linha); display: grid; gap: 12px; }
+.p-qual[hidden], .p-menu:not([hidden]) ~ .p-qual { display: none; } .p-qual h2 { font-size: 19px; } .p-qual div { display: flex; flex-wrap: wrap; gap: 10px; } .p-qual p { color: var(--suave); font-size: 14px; }
 .p-menu h3 { font-size: 15px; color: var(--suave); margin-bottom: 8px; font-weight: 500; } .p-menu p + h3 { margin-top: 18px; }
 .p-menu .p-faixas button { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 10px; width: 100%; text-align: left; } .p-menu i { width: 1.3em; }
 .p-menu button:hover { background: var(--vidro2); } .p-menu [aria-pressed=true] { color: var(--luz); }
