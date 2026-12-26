@@ -14,7 +14,7 @@ try {
   await rodar(`async () => { for (let i = 0; i < 40 && !document.querySelector("[data-acao=pasta]"); i++) await new Promise((r) => setTimeout(r, 250)); document.querySelector("[data-acao=pasta]").click(); for (let i = 0; i < 40 && !document.querySelector(".cartao"); i++) await new Promise((r) => setTimeout(r, 250)); }`);
   const r = await rodar(`async () => ({ titulo: document.title, cartoes: [...document.querySelectorAll('[data-fila=novos] .cartao')].map((x) => x.title).sort(), trecho: await (await fetch("midia/Heat%20(1995).mkv", { headers: { Range: "bytes=3-5" } })).text(), fora: (await fetch("midia/..%5C..%5Csegredo.txt")).status, sw: !!(await navigator.serviceWorker.ready), arquivo: await mendes.info("Séries/Dark/Dark #1 100% é.S01E01.avi") })`);
   console.log(r);
-  assert.equal(r.titulo, "MENDES MTV"); assert.deepEqual(r.cartoes, ["Dark", "Heat"]); assert.equal(r.trecho, "345"); assert.equal(r.fora, 404); assert.ok(r.sw); assert.equal(r.arquivo.tamanho, 1);
+  assert.equal(r.titulo, "Mendes MTV"); assert.deepEqual(r.cartoes, ["Dark", "Heat"]); assert.equal(r.trecho, "345"); assert.equal(r.fora, 404); assert.ok(r.sw); assert.equal(r.arquivo.tamanho, 1);
   console.log("ok: o programa abriu e leu a pasta");
 } finally { p.kill(); }
 process.exit(0);

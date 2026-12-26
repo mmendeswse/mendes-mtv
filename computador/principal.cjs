@@ -26,7 +26,6 @@ function abrirJanela() {
   janela = new BrowserWindow({ width: largura, height: altura, minWidth: 420, minHeight: 480, show: false, backgroundColor: "#0b0b0f", title: "Mendes MTV", icon: path.join(__dirname, "icone.png"),
     webPreferences: { preload: path.join(__dirname, "ponte.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, autoplayPolicy: "no-user-gesture-required" } });
   if (cheia) janela.maximize();
-  janela.on("page-title-updated", (e, t) => { e.preventDefault(); janela.setTitle(t.replace("MENDES MTV", "Mendes MTV")); });          // a página é a do site
   janela.once("ready-to-show", () => janela.show());
   janela.on("close", (e) => {
     if (mudando && dialog.showMessageBoxSync(janela, { type: "question", message: "A cópia ainda não terminou.", detail: "Se fechar agora, ela para. Na próxima vez, continua com o que falta.", buttons: ["Continuar copiando", "Fechar assim mesmo"], cancelId: 0, noLink: true }) === 0) return e.preventDefault();
