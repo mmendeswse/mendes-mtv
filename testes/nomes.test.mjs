@@ -58,3 +58,12 @@ test("srt, ass e acentos antigos", () => {
   assert.deepEqual(a, [{ de: 2.5, ate: 4, html: "Oi, tudo<br>bem" }]);
   assert.equal(decodificar(new Uint8Array([0x4f, 0x6c, 0xe1]).buffer), "Olá");
 });
+
+test("cópia com som convertido fica no lugar do original", async () => {
+  const { nomeDaCopia, trocarPorCopias } = await import("../js/nomes.js");
+  assert.equal(nomeDaCopia("Filmes/Heat (1995).mkv"), "Filmes/Heat (1995) [AAC].mkv");
+  assert.equal(nomeDaCopia("a/b.c/Heat.1995.MP4"), "a/b.c/Heat.1995 [AAC].mp4");
+  assert.equal(nomeDaCopia("Show.ts"), "Show [AAC].mkv");
+  const r = trocarPorCopias([{ caminho: "a/Heat.ts", data: 5 }, { caminho: "a/Heat [AAC].mkv", data: 9 }, { caminho: "b/Heat.ts", data: 1 }, { caminho: "So [AAC].mkv", data: 2 }]);
+  assert.deepEqual(r, [{ caminho: "a/Heat [AAC].mkv", data: 5, original: "a/Heat.ts" }, { caminho: "b/Heat.ts", data: 1, original: "b/Heat.ts" }, { caminho: "So [AAC].mkv", data: 2, original: "So.mkv" }]);
+});

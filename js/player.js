@@ -5,6 +5,7 @@ import { decodificar, lerLegenda } from "./legendas.js";
 import { urlArquivo, caminhoLocal } from "./nomes.js";
 import { temVLC } from "./pasta.js";
 import * as bib from "./biblioteca.js";
+import { C, converter, cancelar, naFila, podeConverter } from "./conversor.js";
 
 let a = null;      // sessão atual: { v, url, falas, ... }
 const caixa = () => $("#player");
@@ -103,6 +104,8 @@ function comando(c, b) {
   else if (c === "prox") { guardar(); irPara(bib.seguinte(v)); }
   else if (c === "visto") { bib.marcar([v], true); sair(); }
   else if (c === "seguir") $(".p-painel", caixa()).hidden = true;
+  else if (c === "converter") converter(v).then((ok) => { if (ok) andamento(); else aviso("Sem a permissão para gravar na pasta, não dá para criar a cópia."); }).catch((e) => { console.warn(e); aviso("O Chrome não deixou gravar nessa pasta."); });
+  else if (c === "parar") { cancelar(v); falhou("som"); }
   else if (c === "sair") sair();
   else if (c === "legenda") { const l = a.faixas[b.dataset.i]; if (l) usarLegenda(l); else { a.falas = []; a.faixa = null; ajustes.legenda = ""; salvarAjustes(); } menu(true); }
   else if (c === "carregar") carregarLegenda();
@@ -153,20 +156,34 @@ function menu(abrir) {
 }
 
 /* ---------- quando não dá para tocar aqui ---------- */
+/** Mostra no painel quanto já foi convertido deste vídeo. */
+export function andamento() {
+  if (!a || !naFila(a.v)) return;
+  const p = $(".p-painel", caixa()), n = Math.floor(C.fracao * 100), texto = C.atual?.chave === a.v.chave ? n + "%" : "Na fila";
+  if ($("[data-andamento]", p)) { $("[data-andamento]", p).textContent = texto; $("progress", p).value = C.fracao; return; }
+  if (p.hidden && a.ouviu) return;                  // continua vendo sem som
+  p.hidden = false;
+  p.innerHTML = `<h2>Convertendo o som</h2><p>A imagem não muda e o original continua no HD. Pode voltar e usar o site; só não feche esta aba.</p><p class="converte"><progress max="1" value="${C.fracao}"></progress><b data-andamento>${texto}</b></p>
+    <div class="acoes"><button class="botao" data-p="sair">Voltar</button><button class="botao discreto" data-p="parar">Cancelar</button></div>`;
+}
+export const tocandoAgora = () => a?.v;
+export const somFalhou = () => falhou("som");
 function falhou(tipo) {
   if (!a) return;
+  if (tipo === "som" && naFila(a.v)) { a.video.pause(); return andamento(); }
   const p = $(".p-painel", caixa()), nome = a.v.arquivo.caminho.split("/").pop();
   const vlc = temVLC() ? " No VLC ele abre normalmente." : " Neste aparelho, abra pelo aplicativo VLC.";
   const [t, x] = {
     formato: ["O navegador não toca este arquivo", "O formato do vídeo não é aceito aqui." + vlc],
     imagem: ["O vídeo está sem imagem", "O navegador não conhece este tipo de imagem (costuma ser H.265)." + vlc],
-    som: ["Este arquivo está sem som", "O navegador não conhece este tipo de áudio (costuma ser AC-3 ou DTS)." + vlc],
+    som: ["Este arquivo está sem som", "O navegador não conhece este tipo de áudio (costuma ser AC-3 ou DTS)." + vlc + (podeConverter() ? " Ou o site cria uma cópia com o som convertido, ao lado do original." : "")],
     arquivo: ["Não encontrei o arquivo", "O HD pode estar desconectado, ou o arquivo mudou de lugar. Conecte o HD ou atualize a biblioteca nos ajustes."]
   }[tipo];
   if (tipo !== "arquivo") a.video.pause();
   p.hidden = false; $(".girando", caixa()).hidden = true;
   p.innerHTML = `<h2>${t}</h2><p>${x}</p><p class="arquivo">${esc(nome)}</p><div class="acoes">
-    ${tipo === "arquivo" || !temVLC() ? "" : `<button class="botao forte" data-p="vlc">${icone("fora")}Abrir no VLC</button>`}
+    ${tipo === "som" && podeConverter() ? `<button class="botao forte" data-p="converter">${icone("som")}Converter o som</button>` : ""}
+    ${tipo === "arquivo" || !temVLC() ? "" : `<button class="botao ${tipo === "som" && podeConverter() ? "" : "forte"}" data-p="vlc">${icone("fora")}Abrir no VLC</button>`}
     ${tipo === "som" ? `<button class="botao" data-p="seguir">Continuar sem som</button>` : tipo === "arquivo" ? "" : `<button class="botao" data-p="visto">Marcar como visto</button>`}
     <button class="botao" data-p="sair">Voltar</button></div>`;
   $("button", p).focus();
