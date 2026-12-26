@@ -116,5 +116,5 @@ export function boasVindas() {
     <p>Escolha a pasta onde estão os filmes e as séries. O Mendes MTV monta a coleção com capas, sinopses e episódios, e toca os vídeos direto do aparelho.</p>
     <div class="acoes">${guarda || aceitaPasta() ? `<button class="botao forte" data-acao="pasta">${icone("pasta")}Escolher a pasta</button>` : ""}${guarda ? "" : `<button class="botao" data-acao="arquivos">Escolher arquivos</button>`}${ajustes.chave ? "" : `<button class="botao" data-acao="chave">Colocar a chave do TMDB</button>`}</div>
     ${ajustes.chave ? "" : `<p>A chave do TMDB é um código grátis que traz as capas e as sinopses. O botão acima mostra onde pegar e onde colar.</p>`}
-    <p class="nota-pe">Nenhum vídeo sai do seu computador. Só o nome de cada título vai para a busca do TMDB, e só se você colocar uma chave.${guarda ? "" : " Neste navegador, você aponta a pasta de novo a cada vez que abrir; a coleção e o progresso ficam guardados."}</p></div></div>`;
+    <p class="nota-pe">Nenhum vídeo sai do seu aparelho. Só o nome de cada título vai para a busca do TMDB, e só se você colocar uma chave.${guarda ? "" : " Neste navegador, você aponta a pasta de novo a cada vez que abrir; a coleção e o progresso ficam guardados."}</p></div></div>`;
 }
