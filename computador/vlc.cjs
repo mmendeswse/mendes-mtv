@@ -1,6 +1,12 @@
 /* Abre o arquivo no VLC do computador e acompanha onde a pessoa está, para o "Continuar" funcionar igual. */
 const fs = require("node:fs"), path = require("node:path"), net = require("node:net"), { spawn, execFile } = require("node:child_process"), { pathToFileURL } = require("node:url"), { randomBytes } = require("node:crypto");
 
+/** Um VLC portátil na pasta do programa ("VLC", "vlc-3.0.21", "VLCPortable"), para computadores sem VLC. */
+function portatil() {
+  const dir = process.env.MTV_PROGRAMA || path.dirname(process.execPath); let l = [];
+  try { l = fs.readdirSync(dir).filter((n) => /^vlc/i.test(n)); } catch { /* sem acesso */ }
+  return l.flatMap((n) => [path.join(dir, n, "vlc.exe"), path.join(dir, n, "App", "vlc", "vlc.exe")]);
+}
 async function achar() {
   const l = [process.env.MTV_VLC];
   if (process.platform === "win32") {
@@ -10,6 +16,7 @@ async function achar() {
       const m = /REG_SZ\s+(.+?)\s*$/m.exec(r); if (m) l.push(path.join(m[1], "vlc.exe"));
     }
   } else l.push("/usr/bin/vlc", "/Applications/VLC.app/Contents/MacOS/VLC");
+  l.push(...portatil());
   return l.find((p) => p && fs.existsSync(p)) || null;
 }
 const portaLivre = () => new Promise((ok, erro) => { const s = net.createServer().once("error", erro).listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => ok(port)); }); });
@@ -38,4 +45,4 @@ async function tocar(arquivo, { tempo = 0, legenda = null } = {}, aoAndar) {
   p.once("exit", () => { clearInterval(relogio); if (atual === p) atual = null; aoAndar({ ...ultimo, fim: true, trocado: !!p.trocado }); });
   return true;
 }
-module.exports = { achar, tocar };
+module.exports = { achar, tocar, tocando: () => !!atual };

@@ -5,6 +5,7 @@ import { normalizar } from "./nomes.js";
 const API = "https://api.themoviedb.org/3";
 export const imagem = (c, tam) => (c ? `https://image.tmdb.org/t/p/${tam}${c}` : "");
 export class ErroTMDB extends Error { constructor(tipo, msg) { super(msg); this.tipo = tipo; } }
+export const CAPA = /^\/[\w-]+\.(jpg|jpeg|png|webp)$/i;
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 async function pedir(rota, params = {}, chave = ajustes.chave) {
@@ -26,31 +27,44 @@ async function pedir(rota, params = {}, chave = ajustes.chave) {
 export const testarChave = (chave) => pedir("/authentication", {}, chave).then((r) => { if (!r) throw new ErroTMDB("chave", "Chave do TMDB recusada"); });
 
 const rotaTipo = (t) => (t === "serie" ? "tv" : "movie");
-const resumo = (tipo) => (r) => ({ id: r.id, tipo, titulo: r.title || r.name, original: r.original_title || r.original_name, ano: +(r.release_date || r.first_air_date || "").slice(0, 4) || null, poster: r.poster_path, sinopse: r.overview });
-export async function buscar(tipo, texto, ano) {
+const resumo = (tipo) => (r) => ({ id: r.id, tipo, titulo: r.title || r.name, original: r.original_title || r.original_name, ano: +(r.release_date || r.first_air_date || "").slice(0, 4) || null, poster: r.poster_path, sinopse: r.overview, votos: r.vote_count || 0 });
+export async function buscar(tipo, texto, ano, language = "pt-BR") {
   // em pt-BR a resposta traz o nome em português e o original, então os dois podem casar com o arquivo
-  const r = await pedir("/search/" + rotaTipo(tipo), { query: texto, language: "pt-BR", [tipo === "serie" ? "first_air_date_year" : "year"]: ano });
+  const r = await pedir("/search/" + rotaTipo(tipo), { query: texto, language, [tipo === "serie" ? "first_air_date_year" : "year"]: ano });
   return (r?.results || []).map(resumo(tipo));
 }
 export function melhor(resultados, titulo, ano) {
-  const alvo = normalizar(titulo); let m = null, pm = -99;
-  resultados.slice(0, 12).forEach((r, i) => {
-    const nomes = [normalizar(r.titulo), normalizar(r.original)], dif = ano && r.ano ? Math.abs(r.ano - ano) : null;
-    const p = (nomes.includes(alvo) ? 3 : 0) + (dif === null ? 0 : dif === 0 ? 3 : dif === 1 ? 1.5 : -2) - i * 0.35 - (r.poster ? 0 : 1.5);
+  let m = null, pm = -99;
+  resultados.slice(0, 20).forEach((r, i) => {
+    const dif = ano && r.ano ? Math.abs(r.ano - ano) : null;
+    const p = (mesmoNome(r, titulo) ? 3 : 0) + Math.min(1.5, Math.log10(r.votos + 1) / 2) + (dif === null ? 0 : dif === 0 ? 3 : dif === 1 ? 1.5 : -2) - i * 0.35 - (r.poster ? 0 : 1.5);
     if (p > pm) { pm = p; m = r; }
   });
   return m;
 }
-/** Procura no tipo que o nome do arquivo sugere; sem resultado, procura no outro: um seriado pode estar na pasta de filmes. */
+const mesmoNome = (r, n) => [r.titulo, r.original, r.ingles].some((x) => x && normalizar(x) === normalizar(n));
+/** Procura no tipo que o nome do arquivo sugere; sem resultado, procura no outro: um seriado pode estar na pasta de filmes.
+    Se nenhum filme tem exatamente esse nome e uma série tem, vale a série. */
 export async function identificar(tipo, info) {
-  return (await procurar(tipo, info)) || procurar(tipo === "serie" ? "filme" : "serie", info);
+  const a = await procurar(tipo, info), so = (r) => r && { id: r.id, tipo: r.tipo };
+  if (!a) return so(await procurar(tipo === "serie" ? "filme" : "serie", info));
+  if (tipo === "filme" && !mesmoNome(a, info.titulo)) {
+    const s = melhor(await buscar("serie", info.titulo, info.ano), info.titulo, info.ano); if (s && mesmoNome(s, info.titulo)) return so(s);
+  }
+  return so(a);
 }
 async function procurar(tipo, info) {
   const nomes = [info.titulo, ...(info.alternativas || [])], tentativas = [];
   for (const n of nomes) if (info.ano) tentativas.push([n, info.ano]);
   for (const n of nomes) tentativas.push([n, null]);
   if (info.ano) tentativas.push([`${info.titulo} ${info.ano}`, null]);   // "Wonder Woman 1984"
-  for (const [n, a] of tentativas) { const r = melhor(await buscar(tipo, n, a), n, info.ano); if (r) return { id: r.id, tipo }; }
+  for (const [n, a] of tentativas) {
+    const l = await buscar(tipo, n, a); if (!l.length) continue;
+    if (!l.some((r) => mesmoNome(r, n))) {          // nem em português nem no original: compara também com o nome em inglês
+      const en = new Map((await buscar(tipo, n, a, "en-US")).map((r) => [r.id, r.titulo])); for (const r of l) r.ingles = en.get(r.id) || "";
+    }
+    return melhor(l, n, info.ano);
+  }
   return null;
 }
 
@@ -65,7 +79,7 @@ export async function ficha(tipo, id) {
   const br = pt[cl]?.results?.find((x) => x.iso_3166_1 === "BR");
   const logos = (pt.images?.logos || []).filter((l) => /\.png$/.test(l.file_path)), logo = (x) => logos.find((l) => l.iso_639_1 === x)?.file_path || "";
   return {
-    id, tipo, em: Date.now(), en: { ...lingua(en), logo: logo("en") }, pt: { ...lingua(pt), logo: logo("pt") }, original: pt.original_title || pt.original_name || "",
+    id, tipo, em: Date.now(), en: { ...lingua(en), logo: logo("en") }, pt: { ...lingua(pt), logo: logo("pt") }, original: pt.original_title || pt.original_name || "", idioma: pt.original_language || "",
     fundo: pt.backdrop_path || en.backdrop_path || "", ano: +(pt.release_date || pt.first_air_date || "").slice(0, 4) || null,
     nota: pt.vote_count > 5 ? Math.round(pt.vote_average * 10) / 10 : 0, minutos: pt.runtime || 0, generos: (pt.genres || []).map((g) => g.name),
     classificacao: (br?.rating || br?.release_dates?.map((x) => x.certification).find(Boolean) || "").trim(),
@@ -73,6 +87,14 @@ export async function ficha(tipo, id) {
     por: tipo === "serie" ? (pt.created_by || []).map((c) => c.name) : (pt.credits?.crew || []).filter((c) => c.job === "Director").map((c) => c.name),
     temporadas: {}, ...(tipo === "filme" ? { colecao: pt.belongs_to_collection?.id || null } : {})
   };
+}
+/** Só o idioma original, para fichas guardadas antes de o site precisar dele. */
+export const idiomaDe = async (tipo, id) => (await pedir(`/${rotaTipo(tipo)}/${id}`, { language: "pt-BR" }))?.original_language || "";
+/** As capas que o TMDB tem: primeiro as brasileiras, depois em português, inglês, idioma original e sem texto. */
+export async function capas(tipo, id, idioma = "") {
+  const r = await pedir(`/${rotaTipo(tipo)}/${id}/images`, { include_image_language: [...new Set(["pt", "en", idioma, "null"])].filter(Boolean).join(",") });
+  const peso = (p) => (p.iso_639_1 === "pt" ? (p.iso_3166_1 === "BR" ? 0 : 1) : p.iso_639_1 === "en" ? 2 : p.iso_639_1 ? 3 : 4);
+  return (r?.posters || []).map((p, i) => [peso(p), i, p.file_path]).filter((x) => CAPA.test(x[2])).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 48).map((x) => x[2]);
 }
 /** Só a coleção de um filme cuja ficha foi guardada antes de o site mostrar sequências. */
 export const colecaoDe = async (id) => (await pedir(`/movie/${id}`, { language: "pt-BR" }))?.belongs_to_collection?.id || null;

@@ -30,6 +30,16 @@ jobs:
           $exe = Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/MENDES MTV.exe'
           if (-not (Test-Path $exe)) { throw 'não instalou' }
           node computador/testar.mjs "$exe"
+          if ($LASTEXITCODE -ne 0) { throw 'o programa não abriu' }
+      - name: Roda de um HD que muda de letra e copia para o computador
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          "create vdisk file=$env:RUNNER_TEMP\hd.vhdx maximum=4000 type=expandable","select vdisk file=$env:RUNNER_TEMP\hd.vhdx","attach vdisk","create partition primary","format fs=exfat quick label=HD","assign letter=X" | Set-Content -Encoding ascii "$env:RUNNER_TEMP\hd.txt"
+          diskpart /s "$env:RUNNER_TEMP\hd.txt"
+          if (-not (Test-Path 'X:\')) { throw 'sem disco de teste' }
+          node computador/testar-hd.mjs (Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/MENDES MTV.exe') X Y
+          if ($LASTEXITCODE -ne 0) { throw 'falhou no HD' }
       - uses: actions/upload-artifact@v4
         with: { name: MENDES-MTV-Instalador, path: computador/dist/MENDES-MTV-Instalador.exe, if-no-files-found: error }
       - name: Publica a versão nova

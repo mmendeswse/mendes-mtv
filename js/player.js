@@ -205,14 +205,14 @@ async function tocarNoVLC(v, t) {
   if (r === "semvlc") painel("Falta o VLC", "Este formato precisa do VLC, que é grátis. Instale e abra o vídeo de novo.", '<a class="botao forte" href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">Baixar o VLC</a>');
   else painel("Não encontrei o arquivo", "O HD pode estar desconectado, ou o arquivo mudou de lugar.");
 }
-pc?.aoVLC(({ id, t, d, fim }) => {
+pc?.aoVLC(({ id, t, d, fim, saindo }) => {
   if (noVLC?.id !== id) return;
   const { v } = noVLC, acabou = fim && d > 0 && (t / d > 0.95 || d - t < 6);
   if (d > 0 && (t > 10 || acabou)) bib.anotar(v, acabou ? d : t, d);
   if (!fim) return;
   noVLC = null;
   if (location.hash !== endereco(v)) return bib.eventos.dispatchEvent(new CustomEvent("mudou"));
-  const prox = acabou && ajustes.proximo && bib.seguinte(v);
+  const prox = acabou && !saindo && ajustes.proximo && bib.seguinte(v);
   if (prox) irPara(prox); else location.hash = "#/titulo/" + encodeURIComponent(v.item.id);
 });
 

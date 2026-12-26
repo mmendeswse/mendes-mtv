@@ -6,5 +6,12 @@ contextBridge.exposeInMainWorld("mendes", {
   info: (c) => ipcRenderer.invoke("info", c),
   caminho: (c) => ipcRenderer.invoke("caminho", c),
   vlc: (id, c, op) => ipcRenderer.invoke("vlc", id, c, op),
+  lugar: () => ipcRenderer.invoke("lugar"),
+  levarParaHD: () => ipcRenderer.invoke("levarParaHD"),
+  trazerDados: () => ipcRenderer.invoke("trazerDados"),
+  copiarMidias: () => ipcRenderer.invoke("copiarMidias"),
+  pararMudanca: () => ipcRenderer.invoke("pararMudanca"),
+  abrirDoHD: () => ipcRenderer.invoke("abrirDoHD"),
+  aoMudar: (f) => { ipcRenderer.on("mudanca", (_, x) => f(x)); },
   aoVLC: (f) => { ipcRenderer.on("vlc", (_, x) => f(x)); }
 });

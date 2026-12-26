@@ -6,6 +6,7 @@ import * as player from "./player.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as perfis from "./perfis.js";
+import * as mudar from "./mudar.js";
 import { I, guardarTudo, aoMudar } from "./imagens.js";
 import { Q, tirarQuadros, carregarQuadros, aoTirar } from "./quadros.js";
 const { B } = bib, tela = $("#tela");
@@ -131,9 +132,11 @@ setInterval(() => {
 /* ---------- pasta ---------- */
 async function trocar(soltos = false) {
   try {
-    const antes = B.nome; await bib.trocarPasta(soltos);
+    const antes = B.nome, novo = !B.fichas.size; await bib.trocarPasta(soltos);
     if (antes && antes !== B.nome) { ajustes.caminho = ""; salvarAjustes(); }
     $("#ajustes").close?.(); aviso(`${plural(B.arquivos.length, "vídeo encontrado", "vídeos encontrados")} em “${B.nome}”.`);
+    // programa novo no computador, HD que já tem o programa: traz os dados de lá
+    if (novo && (await mudar.temNoHD())) { abrirAjustes(); if (await mudar.trazerDados()) return; }
     if (!ajustes.chave) abrirAjustes("chave");
   } catch (e) {
     if (e.name === "AbortError") return;
@@ -173,14 +176,14 @@ function redesenharSePuder(ja) {
 bib.eventos.addEventListener("ficha", () => { if (Date.now() - ultimo >= 2500) { bib.montar(); redesenharSePuder(); } });
 bib.eventos.addEventListener("parou", (e) => { if (e.detail === "rede") aviso("Sem conexão com o TMDB. As fichas que faltam serão buscadas na próxima visita."); faixa(); });
 function trabalho() {
-  const p = B.buscando, i = $("#trabalho"); i.hidden = !p && !B.varrendo && !(I.baixando && I.tem < I.total) && !(Q.tirando && Q.total);
-  i.textContent = p ? `Buscando fichas: ${p.feito} de ${p.total}` : B.varrendo ? "Lendo a pasta…" : I.baixando && I.tem < I.total ? `Guardando imagens: ${I.tem} de ${I.total}` : `Tirando fotos dos vídeos: ${Q.feito} de ${Q.total}`;
+  const p = B.buscando, i = $("#trabalho"); i.hidden = !mudar.M.agora && !p && !B.varrendo && !(I.baixando && I.tem < I.total) && !(Q.tirando && Q.total);
+  i.textContent = mudar.M.agora ? mudar.M.texto : p ? `Buscando fichas: ${p.feito} de ${p.total}` : B.varrendo ? "Lendo a pasta…" : I.baixando && I.tem < I.total ? `Guardando imagens: ${I.tem} de ${I.total}` : `Tirando fotos dos vídeos: ${Q.feito} de ${Q.total}`;
 }
 /* Depois das fichas, guarda todas as imagens: da próxima vez o site abre igual, mesmo sem internet. */
-bib.eventos.addEventListener("completo", (e) => { guardarTudo(B.itens); tirarQuadros(e.detail); });
+bib.eventos.addEventListener("completo", (e) => { guardarTudo(B.itens); tirarQuadros(e.detail); if (pasta.pc) perfis.guardarAvatares(); });
 let relogio = 0;
 const andou = () => { relogio ||= setTimeout(() => { relogio = 0; trabalho(); if ($("#ajustes").open) estadoAjustes(); }, 200); };
-aoMudar(andou);
+aoMudar(andou); mudar.aoMudar(andou);
 let novas = false;
 aoTirar((nova) => {
   andou(); novas ||= nova;
@@ -209,18 +212,19 @@ function abrirAjustes(foco) {
   d.innerHTML = `<header><h2>Ajustes</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo">
     <section><h3>Pasta dos vídeos</h3><p id="a-pasta"></p><div class="acoes"><button class="botao" data-acao="pasta">${icone("pasta")}${B.pasta ? "Trocar a pasta" : "Escolher a pasta"}</button>${pasta.suportado() ? "" : `<button class="botao" data-acao="arquivos">Escolher arquivos</button>`}${B.pasta && !B.pasta.mapa ? `<button class="botao" data-acao="atualizar">Procurar novidades</button>` : ""}</div>
       <p class="ajuda">Mudou de HD ou de computador? Escolha a pasta no lugar novo. Capas, progresso e lista continuam valendo se os nomes forem os mesmos.</p></section>
+    ${mudar.secao()}
     <section><h3><label for="a-chave">Chave do TMDB</label></h3><form id="f-chave"><input id="a-chave" type="password" value="${esc(ajustes.chave)}" autocomplete="off" spellcheck="false" placeholder="Cole aqui a chave da API"><button class="botao forte">Salvar</button></form><p id="a-resposta" role="status"></p>
       <details class="ajuda" ${ajustes.chave ? "" : "open"}><summary>Onde pego a chave?</summary><ol>
         <li>Entre no <a href="https://www.themoviedb.org/login" target="_blank" rel="noopener">TMDB</a> ou <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">crie uma conta grátis</a> e confirme o e-mail.</li>
         <li>Abra a <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">página da API</a>. Se ainda não tiver chave, peça uma para uso pessoal e preencha o formulário.</li>
         <li>Copie a “Chave da API” (API Key), um código de 32 letras e números.</li>
         <li>Cole no campo acima e aperte Salvar. As capas começam a aparecer sozinhas.</li></ol></details>
-      <p class="ajuda">A chave fica só neste navegador. Em outro computador, cole de novo.</p></section>
+      <p class="ajuda">${pasta.pc ? "A chave fica só neste programa." : "A chave fica só neste navegador. Em outro computador, cole de novo."}</p></section>
     <section><h3>Idioma deste perfil</h3><p class="par"><span>Nomes</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p></section>
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
       ${pasta.pc ? `<p class="ajuda">AVI, DVD, ISO e som AC-3 ou DTS abrem sozinhos no <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a>, que precisa estar instalado.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
-    <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Se ele não tiver a imagem, o site tira uma foto do próprio vídeo. Depois disso, capas, fotos, sinopses e o ponto em que cada perfil parou ficam neste aparelho.</p></section>
+    <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Se ele não tiver a imagem, o site tira uma foto do próprio vídeo. Depois disso, capas, fotos, sinopses, a lista e o ponto em que cada perfil parou ficam neste aparelho${pasta.pc ? ", junto com os personagens dos avatares" : ""}.</p></section>
     ${instalacao()}
     <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda todos os perfis, com progresso, lista e idiomas, e as correções. A chave do TMDB não vai no arquivo.</p></section>
     <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho. O site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB. Se você procurar um personagem para o avatar, o que digitar vai para o AniList.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. MENDES MTV ${VERSAO}.</p></section></div>`;
@@ -231,8 +235,9 @@ function estadoAjustes() {
   const s = B.itens.filter((i) => i.tipo === "serie").length, sem = B.itens.filter((i) => !i.ficha).length;
   const falta = I.total - I.tem, ainda = plural(falta, "imagem", "imagens");
   $("#a-copia").textContent = !B.itens.length ? "Escolha a pasta para começar." : B.buscando ? "As imagens são guardadas depois das fichas." : I.baixando ? `Guardando imagens: ${I.tem} de ${I.total}. Deixe o site aberto até terminar.`
-    : !I.total ? "As capas ainda não foram buscadas." : !falta ? `Tudo guardado: ${plural(I.total, "imagem", "imagens")}. ${Q.tirando && Q.total ? `Tirando fotos dos vídeos sem imagem: ${Q.feito} de ${Q.total}.` : "Pode usar sem internet."}`
+    : !I.total || !B.itens.some((x) => x.ficha) ? "As capas e as sinopses ainda não foram buscadas. Cole a chave do TMDB e deixe o site buscar uma vez, com internet." : !falta ? `Tudo guardado: ${plural(I.total, "imagem", "imagens")}. ${Q.tirando && Q.total ? `Tirando fotos dos vídeos sem imagem: ${Q.feito} de ${Q.total}.` : "Pode usar sem internet."}`
     : I.parou === "espaco" ? `Faltou espaço no aparelho para ${ainda}. Libere espaço e abra o site de novo.` : `Falta guardar ${ainda}. Continua sozinho quando houver internet.`;
+  mudar.mostrar();
   $("#a-pasta").textContent = B.varrendo ? "Lendo a pasta…" : !B.itens.length ? "Nenhuma pasta escolhida." : `“${B.nome}”: ${plural(B.itens.length - s, "filme", "filmes")} e ${plural(s, "série", "séries")}, ${plural(B.arquivos.length, "vídeo", "vídeos")}.${B.buscando ? ` Buscando fichas: ${B.buscando.feito} de ${B.buscando.total}.` : ajustes.chave && sem ? ` ${plural(sem, "título", "títulos")} sem ficha.` : ""}`;
 }
 $("#ajustes").addEventListener("submit", async (e) => {
@@ -261,24 +266,57 @@ $$("dialog:not(#quem)").forEach((d) => d.addEventListener("click", (e) => { if (
 
 /* ---------- corrigir título ---------- */
 function corrigir(it) {
-  if (!ajustes.chave) { aviso("Coloque sua chave do TMDB primeiro."); return abrirAjustes("chave"); }
-  const d = $("#corrigir");
-  d.innerHTML = `<header><h2>Qual é o título certo?</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo"><form><input type="search" value="${esc(it.info.titulo)}" aria-label="Nome no TMDB"><button class="botao forte">Procurar</button></form><div class="achados" role="status"></div></div>`;
+  const f = it.ficha, d = $("#corrigir"), v = { titulo: it.titulo, poster: it.poster };
+  const nomes = f ? [["Português", f.pt.titulo, f.pt.poster], ["Inglês", f.en.titulo, f.en.poster], ["Original", f.original, ""]].filter((x, i, l) => x[1] && l.findIndex((y) => y[1] === x[1]) === i) : [];
+  d.innerHTML = `<header><h2>Corrigir título</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo">
+    <form id="c-visual"><h3><label for="c-nome">Nome e capa</label></h3><input id="c-nome" maxlength="120" autocomplete="off" value="${esc(it.titulo)}" placeholder="${esc(it.automatico.titulo)}">
+      ${nomes.length ? `<div class="c-nomes">${nomes.map(([l, t, p]) => `<button type="button" class="botao" data-nome="${esc(t)}" data-poster="${esc(p)}"><small>${l}</small>${esc(t)}</button>`).join("")}</div>` : ""}
+      ${f ? '<div class="c-capas" role="group" aria-label="Capas"></div><p class="ajuda" id="c-aviso" role="status"></p>' : ""}
+      <div class="acoes"><button class="botao forte">Salvar</button>${it.visual.titulo || it.visual.poster ? '<button type="button" class="botao" data-auto>Voltar ao automático</button>' : ""}</div></form>
+    <section><h3>Não é este título?</h3>${ajustes.chave ? `<form id="c-busca"><input type="search" value="${esc(it.info.titulo)}" aria-label="Nome no TMDB"><button class="botao">Procurar</button></form><div class="achados" role="status"></div>` : '<p>Para procurar outro, coloque sua chave do TMDB nos ajustes.</p>'}</section></div>`;
+  const nome = $("#c-nome", d), marcar = () => {
+    $$("[data-capa]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.capa === v.poster)); $$("[data-nome]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.nome === v.titulo));
+  };
+  let todas = [];
+  const capas = (l) => {
+    if (!f) return; todas = [...new Set([it.poster, f.pt.poster, f.en.poster, ...todas, ...l].filter(Boolean))];
+    // as fichas guardam a w500, que aparece sem internet; as outras vêm menores
+    const tem = [it.poster, f.pt.poster, f.en.poster]; $(".c-capas", d).innerHTML = todas.map((p, i) => `<button type="button" data-capa="${esc(p)}" aria-label="Capa ${i + 1}"><img src="${esc(tmdb.imagem(p, tem.includes(p) ? "w500" : "w185"))}" alt="" loading="lazy"></button>`).join(""); marcar();
+  };
+  const salvar = (x) => {
+    const n = bib.mudarVisual(it, x); if (!n) return aviso("Não há espaço no navegador para guardar.");
+    d.close(); desenhar({ manter: true }); aviso(x.titulo ? "Nome e capa guardados." : "Nome e capa automáticos de novo.");
+  };
+  nome.oninput = () => { v.titulo = nome.value.trim(); marcar(); };
+  $("#c-visual", d).onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.capa) v.poster = b.dataset.capa;
+    else if (b.dataset.nome) { nome.value = v.titulo = b.dataset.nome; if (b.dataset.poster) v.poster = b.dataset.poster; }
+    else if ("auto" in b.dataset) return salvar({});
+    marcar();
+  };
+  $("#c-visual", d).onsubmit = (e) => { e.preventDefault(); salvar({ ...v, titulo: v.titulo || it.automatico.titulo }); };
+  capas([]);
+  if (f && ajustes.chave) { $("#c-aviso", d).textContent = "Buscando mais capas…"; tmdb.capas(it.tipo, f.id, f.idioma).then((l) => { if (!$("#c-visual", d)?.contains(nome)) return; capas(l); $("#c-aviso", d).textContent = ""; }).catch(() => { if (nome.isConnected) $("#c-aviso", d).textContent = "Mais capas aparecem quando houver internet."; }); }
+  if (ajustes.chave) procurarTitulo(it, d);
+  d.showModal();
+}
+function procurarTitulo(it, d) {
   const l = $(".achados", d), procurar = async () => {
     l.textContent = "Procurando…";
     try {
-      const t = $("input", d).value.trim(), listas = await Promise.all((it.tipo === "serie" ? ["serie", "filme"] : ["filme", "serie"]).map((x) => tmdb.buscar(x, t)));
+      const t = $("#c-busca input", d).value.trim(), listas = await Promise.all((it.tipo === "serie" ? ["serie", "filme"] : ["filme", "serie"]).map((x) => tmdb.buscar(x, t)));
       const r = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => listas.map((x) => x[i]).filter(Boolean));     // filmes e séries intercalados
-      l.innerHTML = r.length ? r.map((x) => `<button data-certo="${+x.id}" data-tipo="${x.tipo}">${x.poster ? `<img src="${esc(tmdb.imagem(x.poster, "w92"))}" alt="">` : "<i></i>"}<span><b>${esc(x.original)}</b><small>${esc([x.tipo === "serie" ? "Série" : "Filme", x.ano, x.titulo !== x.original && x.titulo].filter(Boolean).join(" · "))}</small></span></button>`).join("") : "Nada encontrado. Tente o nome original ou só parte dele.";
+      l.innerHTML = r.length ? r.map((x) => `<button data-certo="${+x.id}" data-tipo="${x.tipo}">${x.poster ? `<img src="${esc(tmdb.imagem(x.poster, "w92"))}" alt="">` : "<i></i>"}<span><b>${esc(x.titulo)}</b><small>${esc([x.tipo === "serie" ? "Série" : "Filme", x.ano, x.titulo !== x.original && x.original].filter(Boolean).join(" · "))}</small></span></button>`).join("") : "Nada encontrado. Tente o nome original ou só parte dele.";
     } catch (e) { l.textContent = e.message + "."; }
   };
-  $("form", d).onsubmit = (e) => { e.preventDefault(); procurar(); };
+  $("#c-busca", d).onsubmit = (e) => { e.preventDefault(); procurar(); };
   l.onclick = async (e) => {
     const b = e.target.closest("[data-certo]"); if (!b) return;
     l.textContent = "Trocando a ficha…";
     try { const novo = await bib.corrigir(it, b.dataset.tipo, +b.dataset.certo); d.close(); location.replace("#/titulo/" + encodeURIComponent(novo.id)); aviso("Ficha trocada."); } catch (x) { l.textContent = (x.tipo ? x.message : "Não consegui trocar") + "."; }
   };
-  d.showModal(); procurar();
+  procurar();
 }
 
 /* ---------- começo ---------- */
@@ -296,3 +334,4 @@ if (B.pasta && (await bib.acesso(false).catch(() => "")) === "granted") atualiza
 if (B.itens.length) navigator.storage?.persist?.();     // pede ao navegador para não apagar o que foi guardado
 navigator.serviceWorker?.addEventListener("controllerchange", () => { if (rota()[0] !== "assistir") desenhar({ manter: true }); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then((r) => r.active.postMessage("conferir")).catch(() => {});
+if (mudar.recadoGuardado()) { abrirAjustes(); $("#a-mudar")?.scrollIntoView({ block: "center" }); }

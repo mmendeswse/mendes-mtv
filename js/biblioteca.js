@@ -3,7 +3,7 @@ import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import { interpretar, legendasDoVideo, normalizar, semExtensao, nomeDoDVD } from "./nomes.js";
-import { ajustes, progresso, lista, correcoes } from "./banco.js";
+import { ajustes, progresso, lista, correcoes, visuais } from "./banco.js";
 
 export const eventos = new EventTarget();
 const avisar = (tipo, detalhe) => eventos.dispatchEvent(new CustomEvent(tipo, { detail: detalhe }));
@@ -41,14 +41,24 @@ export function montar() {
   B.porId = new Map(B.itens.map((i) => [i.id, i]));
 }
 
+/** A pasta tem o nome brasileiro de um título que não é de língua inglesa, como "Chaves". */
+const nomeBrasileiro = (f, titulos) => !!f?.pt.titulo && titulos.some((n) => normalizar(n) === normalizar(f.pt.titulo));
+/** Obra brasileira aparece em português; estrangeira que não é em inglês também, se a pasta estiver com o nome brasileiro. */
+function linguaDe(it) {
+  const f = it.ficha, T = ajustes.titulos; if (T !== "en" || !f?.pt.titulo) return T;
+  const pt = f.idioma ? f.idioma === "pt" : f.original === f.pt.titulo && f.original !== f.en.titulo;
+  return pt || ehConhecido(f) || (f.idioma && f.idioma !== "en" && nomeBrasileiro(f, it.arquivos.map((a) => a.titulo))) ? "pt" : T;
+}
 function vestir(it) {
-  const f = it.ficha, T = ajustes.titulos, t = f?.[T === "pt" ? "pt" : "en"] || VAZIA, o = f?.[T === "pt" ? "en" : "pt"] || VAZIA;
+  const f = it.ficha, T = it.lingua = linguaDe(it), v = [...it.chaves].map((k) => visuais[k]).find(Boolean) || {}, t = f?.[T === "pt" ? "pt" : "en"] || VAZIA, o = f?.[T === "pt" ? "en" : "pt"] || VAZIA;
   const s = f?.[ajustes.sinopses] || VAZIA, s2 = f?.[ajustes.sinopses === "pt" ? "en" : "pt"] || VAZIA;
   it.titulo = (T === "original" ? f?.original : t.titulo) || t.titulo || o.titulo || it.info.titulo;
   it.outros = f ? [f.en.titulo, f.pt.titulo, f.original] : [];
+  it.automatico = { titulo: it.titulo, poster: t.poster || o.poster }; it.visual = v; if (v.titulo) it.titulo = v.titulo;
   it.busca = normalizar([it.titulo, ...it.outros, it.info.titulo, ...(f?.elenco || []).slice(0, 6).map((c) => c.nome), ...(f?.por || [])].join(" "));
   it.sinopse = s.sinopse || s2.sinopse; it.sinopseReserva = !s.sinopse && !!s2.sinopse; it.slogan = s.slogan;
-  it.poster = t.poster || o.poster; it.logo = T === "original" ? "" : t.logo; it.fundo = f?.fundo || "";
+  it.poster = v.poster || it.automatico.poster;
+  it.logo = v.titulo ? (v.titulo === f?.pt.titulo ? f.pt.logo : v.titulo === f?.en.titulo ? f.en.logo : "") : T === "original" ? "" : t.logo; it.fundo = f?.fundo || "";
   it.ano = f?.ano || it.info.ano; it.nota = f?.nota || 0; it.minutos = f?.minutos || 0; it.generos = f?.generos || []; it.classificacao = f?.classificacao || "";
   it.colecao = it.tipo === "filme" ? sequencia(f) : null;
   if (it.tipo === "serie") montarEpisodios(it); else montarFilme(it);
@@ -67,7 +77,7 @@ function montarFilme(it) {
     .sort((a, b) => a.parte - b.parte || b.arquivo.versao.localeCompare(a.arquivo.versao));
 }
 function montarEpisodios(it) {
-  const mapa = new Map(), T = ajustes.titulos === "pt" ? "pt" : "en", S = ajustes.sinopses;
+  const mapa = new Map(), T = it.lingua === "pt" ? "pt" : "en", S = ajustes.sinopses;
   for (let a of it.arquivos) {
     // arquivo com nome de filme que o TMDB diz ser seriado: entra na temporada 1, com o próprio nome
     if (a.tipo === "filme") a = { ...a, temporada: 1, episodios: [], nomeEpisodio: semExtensao(a.caminho.split("/").pop()) };
@@ -94,8 +104,8 @@ function montarEpisodios(it) {
 export const nomeTemporada = (n) => (n === 0 ? "Especiais" : "Temporada " + n);
 
 /* ---------- pasta ---------- */
-export async function trocarPasta(soltos) {
-  const h = await pasta.escolher(soltos);
+export const trocarPasta = async (soltos) => usarPasta(await pasta.escolher(soltos));
+export async function usarPasta(h) {
   const antes = { pasta: B.pasta, nome: B.nome };
   B.pasta = h; B.nome = h.name;
   try { await atualizar({ nova: true }); } catch (e) { Object.assign(B, antes); throw e; }
@@ -122,9 +132,12 @@ export async function atualizar({ nova = false } = {}) {
 /* ---------- fichas do TMDB ---------- */
 const DIA = 864e5, BUSCA = 2;                        // BUSCA muda quando a procura melhora: o que não foi achado é procurado de novo
 let repetir = null;
-/** O título certo, quando a pessoa corrigiu ou o nome do arquivo tem {tmdb-603}. */
+/** Seriados com nome brasileiro que a busca do TMDB confunde com outros. */
+const CONHECIDOS = { chaves: "serie:47", "chaves do 8": "serie:47", "chaves do oito": "serie:47", "el chavo del ocho": "serie:47", chapolin: "serie:13023", "chapolin colorado": "serie:13023", "el chapulin colorado": "serie:13023" };
+const ehConhecido = (f) => Object.values(CONHECIDOS).includes(`${f.tipo}:${f.id}`);
+/** O título certo, quando a pessoa corrigiu, o nome do arquivo tem {tmdb-603} ou é um dos conhecidos. */
 function certoDe(k, info) {
-  const c = correcoes[k] || info.tmdb; if (!c) return null;
+  const c = correcoes[k] || info.tmdb || CONHECIDOS[normalizar(info.titulo)]; if (!c) return null;
   const [, tipo, id] = /^(?:(filme|serie):)?(\d+)$/.exec(c) || [];
   return id ? { id: +id, tipo: tipo || info.tipo } : null;
 }
@@ -149,6 +162,8 @@ function faltaColecao(f, info, tudo) {
   const c = B.fichas.get("colecao:" + f.colecao);
   return !c || ((tudo || !c.partes.some((p) => p.id === f.id)) && Date.now() - c.em > (tudo ? DIA : 7 * DIA));
 }
+/** Ficha antiga, sem o idioma, de uma pasta com o nome em português: precisa dele para escolher o nome. */
+const faltaIdioma = (f, info) => !!f.id && f.idioma === undefined && f.pt.titulo !== f.en.titulo && nomeBrasileiro(f, [info.titulo]);
 const colecoes = new Map();                          // dois filmes da mesma coleção não a pedem duas vezes
 function pegarColecao(id) {
   if (!colecoes.has(id)) colecoes.set(id, tmdb.colecao(id).then(async (c) => { B.fichas.set("colecao:" + id, c); await banco.gravarFicha("colecao:" + id, c); }).finally(() => colecoes.delete(id)));
@@ -161,7 +176,7 @@ export async function completar({ tudo = false } = {}) {
   const fila = [];
   if (ajustes.chave && navigator.onLine !== false) for (const [k, g] of juntarGrupos()) {
     const f = B.fichas.get(k);
-    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length || faltaColecao(f, g.info, tudo)) fila.push([k, g]);
+    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length || faltaColecao(f, g.info, tudo) || faltaIdioma(f, g.info)) fila.push([k, g]);
   }
   if (fila.length) {
     B.buscando = { feito: 0, total: fila.length }; B.parou = ""; avisar("estado");
@@ -193,12 +208,20 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
     if (f.colecao === undefined) f = { ...f, colecao: await tmdb.colecaoDe(f.id) };
     if (faltaColecao(f, g.info, tudo)) await pegarColecao(f.colecao);
   }
+  if (faltaIdioma(f, g.info)) f = { ...f, idioma: await tmdb.idiomaDe(f.tipo || g.info.tipo, f.id) };
   B.fichas.set(k, f); await banco.gravarFicha(k, f);
+}
+/** Guarda o nome e a capa escolhidos; vazio volta ao automático. */
+export function mudarVisual(it, { titulo, poster }) {
+  const x = {}; if (titulo && titulo !== it.automatico.titulo) x.titulo = titulo; if (poster && poster !== it.automatico.poster) x.poster = poster;
+  for (const k of it.chaves) if (x.titulo || x.poster) visuais[k] = x; else delete visuais[k];
+  const ok = banco.salvarVisuais(), k = [...it.chaves][0]; montar(); avisar("mudou"); avisar("completo", {});
+  return ok === false ? null : B.itens.find((i) => i.chaves.has(k));
 }
 export async function corrigir(it, tipo, id) {
   const ks = [...it.chaves], grupos = juntarGrupos();
-  for (const k of ks) correcoes[k] = `${tipo}:${id}`;
-  banco.salvarCorrecoes();
+  for (const k of ks) { correcoes[k] = `${tipo}:${id}`; delete visuais[k]; }
+  banco.salvarCorrecoes(); banco.salvarVisuais();
   for (const k of ks) await buscarFicha(k, grupos.get(k), { renovar: true });
   montar(); avisar("mudou"); avisar("completo", {});
   return B.itens.find((i) => i.chaves.has(ks[0]));
