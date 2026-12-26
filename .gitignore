@@ -1,2 +1,7 @@
 node_modules/
 computador/dist/
+tablet/.gradle/
+tablet/build/
+tablet/app/build/
+tablet/telas/
+tablet/local.properties

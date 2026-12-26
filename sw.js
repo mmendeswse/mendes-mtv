@@ -4,7 +4,7 @@
    "quadro/…" são as fotos tiradas dos próprios vídeos (js/quadros.js); esse endereço não existe na internet. */
 importScripts("js/guarda.js");
 const ARQUIVOS = ["./", "css/estilo.css", "manifest.json", "favicon.svg", "assets/fonts/gabarito.woff2", "assets/icon-192.png", "apple-touch-icon.png", "dados/personagens.json",
-  ...["app", "util", "banco", "nomes", "legendas", "pasta", "tmdb", "biblioteca", "telas", "player", "perfis", "guarda", "imagens", "quadros", "mudar", "conversa", "faixas", "previa"].map((x) => `js/${x}.js`)];
+  ...["app", "util", "banco", "nomes", "legendas", "pasta", "tmdb", "biblioteca", "telas", "player", "perfis", "guarda", "imagens", "quadros", "mudar", "conversa", "faixas", "previa", "pacote", "tablet"].map((x) => `js/${x}.js`)];
 const caminho = (a) => new URL(a, self.registration.scope).pathname, INICIO = () => caminho("./");
 
 async function guardarSite(soFalta) {
@@ -25,7 +25,7 @@ self.addEventListener("fetch", (e) => {
   if (r.method !== "GET") return;
   // o fetch() da página (js/imagens.js) vai direto à rede; aqui só entram as <img>
   if (u.hostname === "image.tmdb.org") { if (r.destination === "image") e.respondWith(imagem(e, r)); return; }
-  if (u.hostname === "s4.anilist.co" && location.protocol === "app:") { if (r.destination === "image") e.respondWith(imagem(e, r)); return; }   // só no programa
+  if (u.hostname === "s4.anilist.co" && (location.protocol === "app:" || location.hostname === "appassets.androidplatform.net")) { if (r.destination === "image") e.respondWith(imagem(e, r)); return; }   // só no programa e no aplicativo do tablet
   if (u.origin === location.origin && u.pathname.startsWith(caminho("midia/"))) return;     // vídeos do HD, no programa de computador
   if (u.origin === location.origin && u.pathname.startsWith(caminho("quadro/"))) return e.respondWith(guarda.ler("imagens", u.pathname.slice(INICIO().length)).then((x) => guarda.resposta(x) || Response.error(), () => Response.error()));
   if (u.origin === location.origin && u.pathname.startsWith(INICIO())) e.respondWith(site(e, r, r.mode === "navigate" ? INICIO() : u.pathname));

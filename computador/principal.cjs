@@ -108,6 +108,37 @@ atender("copiarMidias", async () => {
     usarPasta(para); return { ok: true, nome, onde: para, dados, ...c };
   });
 });
+/* ---------- cartão para o tablet ---------- */
+let cartao = null, pacote = null;                    // cartao: { para, lista }; pacote: o arquivo das capas, enquanto é gravado
+const comBarra = (c) => c.split(path.sep).join("/"), tentar = async (f) => { try { return (await f()) || {}; } catch (e) { console.warn(e); return { erro: e.code === "ENOSPC" ? "espaco" : ["EBUSY", "EPERM", "EACCES", "EROFS"].includes(e.code) ? "aberto" : "outro" }; } };
+atender("cartao", async () => {
+  if (mudando) throw new Error("ocupado");
+  if (!procurarPasta()) return { erro: "semhd" };
+  const r = process.env.MTV_CARTAO ? { filePaths: [process.env.MTV_CARTAO] } : await dialog.showOpenDialog(janela, { title: "Escolha o cartão de memória", buttonLabel: "Usar este cartão", properties: ["openDirectory", "createDirectory"] });
+  const p = r.filePaths[0]; if (!p) return null;
+  // o Android não deixa apontar para a raiz do cartão: os vídeos ficam sempre numa pasta
+  const de = path.resolve(config.pasta), nome = path.basename(de) || "Filmes e Séries", para = path.basename(p) === nome ? path.resolve(p) : path.join(p, nome);
+  if (para === de || dentro(de, para) || dentro(para, de)) return { erro: "mesma" };
+  return tentar(async () => {
+    const lista = await mudanca.midias(de, [noHD()]), la = mudanca.existe(para) ? await mudanca.midias(para) : []; cartao = { de, para, lista };
+    return { onde: para, livre: await mudanca.livre(para), aqui: lista.map((f) => [comBarra(f.c), f.n]), la: la.map((f) => comBarra(f.c)) };
+  });
+});
+atender("copiarParaCartao", (l) => mudar(async (sinal, andar) => {
+  const quer = new Set(l), lista = cartao.lista.filter((f) => quer.has(comBarra(f.c)));
+  if (lista.some((f) => f.n >= 2 ** 32) && !(await mudanca.aceitaGrande(cartao.para))) return { erro: "fat32" };
+  const c = await mudanca.copiar(lista, cartao.de, cartao.para, { sinal, aoAndar: andar("midias") }); return c.falta ? c : { ok: true, ...c };
+}));
+atender("pacote", (o, x) => tentar(async () => {
+  if (o === "abrir") {
+    await pacote?.h.close().catch(() => {}); pacote = null; if (x !== path.basename(x)) throw new Error("nome");
+    await fs.promises.mkdir(cartao.para, { recursive: true }); const alvo = path.join(cartao.para, x); pacote = { alvo, h: await fs.promises.open(alvo + ".mendes-parte", "w") };
+  } else if (o === "escrever") await pacote.h.writeFile(x);
+  else {
+    const { h, alvo } = pacote; pacote = null; if (o === "fechar") await h.sync(); await h.close();
+    if (o === "fechar") await fs.promises.rename(alvo + ".mendes-parte", alvo); else await fs.promises.unlink(alvo + ".mendes-parte");
+  }
+}));
 atender("pararMudanca", () => mudando?.abort());
 atender("abrirDoHD", () => { const exe = path.join(noHD(), path.basename(process.execPath)); if (!temNoHD() || !mudanca.existe(exe)) return false; app.relaunch({ execPath: exe, args: [] }); app.quit(); return true; });
 

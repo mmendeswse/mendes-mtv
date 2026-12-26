@@ -2,7 +2,7 @@
 import { esc, icone, duracao, plural } from "./util.js";
 import { imagem } from "./tmdb.js";
 import { ajustes } from "./banco.js";
-import { suportado, aceitaPasta, temVLC } from "./pasta.js";
+import { suportado, aceitaPasta, temVLC, pc } from "./pasta.js";
 import * as bib from "./biblioteca.js";
 import { endereco } from "./player.js";
 import { quadro } from "./quadros.js";
@@ -173,6 +173,11 @@ function episodio(v, atual, comTemporada) {
 
 /* ---------- começo ---------- */
 export function boasVindas() {
+  if (pc?.tablet) return `<div class="bemvindo"><div><h1>Seu cinema cabe num cartão.</h1>
+    <p>Coloque o cartão no tablet e escolha a pasta dos filmes e das séries. As capas, as sinopses e os perfis vêm junto no cartão, e tudo funciona sem internet.</p>
+    <div class="acoes"><button class="botao forte" data-acao="pasta">${icone("pasta")}Escolher a pasta</button></div>
+    <p>Na tela que abrir, entre na pasta dos vídeos, toque em <b>Usar esta pasta</b> e depois em <b>Permitir</b>. É só na primeira vez.</p>
+    <p class="nota-pe">Para preparar o cartão, no programa do Windows: Ajustes, HD e computador, Levar para o tablet.</p></div></div>`;
   const guarda = suportado();
   return `<div class="bemvindo"><div><h1>Seu cinema fica no seu HD.</h1>
     <p>Escolha a pasta onde estão os filmes e as séries. O MENDES MTV monta a coleção com capas, sinopses e episódios, e toca os vídeos direto do aparelho.</p>

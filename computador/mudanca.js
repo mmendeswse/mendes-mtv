@@ -1,10 +1,9 @@
 /* Roda nas duas janelas escondidas de mudanca.cjs: uma envia o que está guardado, a outra recebe e junta com o que já tem. */
 import * as banco from "/js/banco.js";
 import "/js/guarda.js";
+import { idade } from "/js/pacote.js";
 const { guarda } = globalThis, { ajustes } = banco;
 
-/** Quão nova é a ficha; com a lista de logos vale mais que a mesma ficha sem ela. */
-const idade = (f) => (f.id === null ? 0 : (f.em || 0) + (f.logos ? 1 : 0));
 const receber = {
   tem: async () => ({ pasta: !!(await banco.ler("pasta")), fichas: new Map([...(await banco.lerFichas())].map(([k, f]) => [k, idade(f)])), imagens: new Set(await guarda.chaves("imagens")) }),
   perfis: async ({ texto, chave }) => { banco.importar(texto); if (!ajustes.chave && chave) { ajustes.chave = chave; banco.salvarAjustes(); } },

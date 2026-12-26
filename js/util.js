@@ -1,4 +1,4 @@
-export const VERSAO = "1.2.5";
+export const VERSAO = "1.3.0";
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -14,6 +14,7 @@ export function aviso(texto, ms = 4500) {
   clearTimeout(tempo); tempo = setTimeout(() => a.classList.remove("aberto"), ms);
 }
 export function baixar(nome, conteudo, tipo) {
+  if (globalThis.mendes?.salvar) return mendes.salvar(nome, conteudo).then((ok) => ok && aviso("Guardado."), () => aviso("Não consegui guardar o arquivo."));
   const u = URL.createObjectURL(new Blob([conteudo], { type: tipo })), a = document.createElement("a");
   a.href = u; a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
 }

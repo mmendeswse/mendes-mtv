@@ -2,7 +2,7 @@
    As fotos ficam junto das outras imagens (js/guarda.js), e o sw.js as entrega no endereço "quadro/…". */
 import "./guarda.js";
 import { B, arquivo, acesso } from "./biblioteca.js";
-import { enderecoDe } from "./pasta.js";
+import { enderecoDe, pc } from "./pasta.js";
 const { guarda } = globalThis;
 
 export const Q = { total: 0, feito: 0, tirando: false };
@@ -38,7 +38,7 @@ export async function tirarQuadros({ tudo = false } = {}) {
       avisar(false);
       const k = chave(v); let f;
       try { f = await arquivo(v.arquivo.caminho); await f.slice(0, 1).arrayBuffer(); seguidas = 0; } catch { seguidas++; Q.feito++; continue; }   // HD desligado: fica para a próxima
-      const r = await fotografar(f, v.item.tipo === "filme" ? 1280 : 640).catch(() => null);
+      const larg = v.item.tipo === "filme" ? 1280 : 640, r = await (pc?.tablet ? doTablet(v.arquivo.caminho, larg) : fotografar(f, larg)).catch(() => null);
       if (r) { await guarda.gravar("imagens", k, new Response(r, { headers: { "content-type": "image/jpeg" } })); prontas.add(k); }
       else await guarda.semImagem(k);                // formato que o navegador não toca: não insiste a cada visita
       tentadas.add(k); Q.feito++; avisar(!!r);
@@ -47,6 +47,7 @@ export async function tirarQuadros({ tudo = false } = {}) {
   finally { Q.tirando = false; avisar(false); if (denovo) tirarQuadros(denovo); }
 }
 
+const doTablet = async (c, larg) => { const x = await pc.foto(c, larg); return x && Uint8Array.from(atob(x), (y) => y.charCodeAt(0)); };
 const evento = (v, nome, ms) => new Promise((ok, erro) => {
   const fim = (f) => (x) => { clearTimeout(t); v.removeEventListener(nome, bom); v.removeEventListener("error", ruim); f(x); };
   const bom = fim(ok), ruim = fim(() => erro(new Error("vídeo"))), t = setTimeout(ruim, ms);
