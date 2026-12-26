@@ -75,23 +75,15 @@ await ate(`() => document.querySelector("#eu")?.textContent.trim() === "A" && do
 const s = await rodar(`async () => { const b = await import("/js/biblioteca.js"), i = [...document.querySelectorAll("#tela .cartao img")]; return { itens: b.B.itens.map((x) => x.titulo), capas: i.filter((x) => /capa.jpg/.test(x.src) && x.naturalWidth === 500).length, lista: b.minhaLista().length, filas: [...document.querySelectorAll("[data-fila]")].map((x) => x.dataset.fila), rede: navigator.onLine, faixa: document.querySelector("#faixa").textContent }; }`);
 console.log(s); assert.equal(s.itens.length, 5); assert.ok(s.capas > 0, "a capa do cartão não apareceu"); assert.equal(s.lista, 1); assert.ok(s.filas.includes("continuar")); assert.equal(s.rede, false, "não estava sem internet");
 
-let r = await assistir("Up"); assert.ok(r.t > 13, "não continuou de onde parou"); assert.ok(Math.abs(r.d - 110) < 2);          // H.265 com DTS e AC-3
-const audios = await rodar(`() => [...document.querySelectorAll(".p-qual button")].map((x) => x.textContent)`); console.log(audios); assert.equal(audios.length, 2);
-const antes = (await numeros()).audio; await rodar(`() => { [...document.querySelectorAll(".p-qual button")].find((x) => /Português/.test(x.textContent)).click(); }`); await dormir(1500); const depois = await numeros(); assert.notEqual(depois.audio, antes, "não trocou o áudio");
-assert.match(await rodar(`() => document.querySelector(".falas").textContent`), /Legenda do cartão/); foto("legenda-do-cartao");
-await rodar(`() => { document.querySelector(".p-botoes [data-p=menu][aria-label]").click(); [...document.querySelectorAll(".p-faixas button")].find((x) => /do vídeo/.test(x.textContent)).click(); document.querySelector(".p-botoes [data-p=menu][aria-label]").click(); }`); await dormir(1500);
-assert.ok((await numeros()).legenda >= 0, "a legenda de dentro não ligou"); await dormir(2500); let brancos = 0; for (let i = 0; i < 3; i++) { brancos = Math.max(brancos, claros(foto("legenda-de-dentro"))); await dormir(400); } console.log("pontos brancos da legenda:", brancos); assert.ok(brancos > 60, "a legenda de dentro não apareceu");
-await rodar(`() => { document.querySelector("#player .tela").currentTime = 60; }`); await dormir(2500); let t = await tempo(); console.log("pulou para", t); assert.ok(t > 60 && t < 66);
-await rodar(`() => { document.querySelector("[data-p=play]").click(); }`); await dormir(1200); t = await tempo(); await dormir(1200); assert.equal(await tempo(), t, "não pausou");
-sh("input keyevent BACK"); await ate(`() => document.querySelector("#player").hidden`); await dormir(2500); foto("voltou");
-r = await assistir("Up"); assert.equal(await rodar(`() => document.querySelector(".p-audio").textContent`), "Áudio: Português"); assert.equal(await rodar(`() => document.querySelector(".p-qual").hidden`), true); assert.equal((await numeros()).audio, depois.audio, "não lembrou o áudio"); sh("input keyevent BACK"); await dormir(800);
-await assistir("Heat"); r = await assistir("Disco"); await rodar(`() => { document.querySelector("#player .tela").currentTime = 25; }`); await dormir(3000); t = await tempo(); console.log("DVD pulou para", t); assert.ok(t > 22 && t < 32); assert.ok((await numeros()).imagens > 3); await assistir("Imagem");
-r = await assistir("Dark"); await rodar(`() => { document.querySelector("#player .tela").currentTime = 17; }`); await ate(`() => /E2/.test(document.querySelector(".p-painel:not([hidden]) h2")?.textContent || "")`); foto("a-seguir");
-await ate(`() => /assistir.*2$/.test(decodeURIComponent(location.hash)) && document.querySelector("#player .tela")?.currentTime > 1`, 30);
-// sair do aplicativo no meio pausa e guarda
-await rodar(`() => { document.querySelector("#player .tela").currentTime = 12; }`); await dormir(1500); sh("input keyevent HOME"); await dormir(2500); sh(`am force-stop ${APP}`);
-await ligar(); await ate(`() => document.querySelectorAll("#tela .cartao").length >= 5`); const p = await rodar(`() => JSON.parse(localStorage["mendes-mtv:progresso"])`); console.log(p);
-assert.ok(Object.entries(p).some(([k, x]) => /dark/.test(k) && x.t >= 11), "não guardou onde parou"); assert.ok(p["filme:up:2009"].t > 60); await assistir("Heat");      // a permissão da pasta continua
-sh("input keyevent BACK"); await dormir(500); const quebras = sh(`logcat -d -b crash`); assert.ok(!quebras.includes(APP), quebras);
-sh(`sm unmount $(sm list-volumes public | cut -d' ' -f1)`); await dormir(3000); sh(`am force-stop ${APP}`); await ligar(); await ate(`() => /O cartão está no tablet/.test(document.querySelector("#faixa").textContent)`); foto("sem-cartao");
-assert.ok((await rodar(`() => document.querySelectorAll("#tela .cartao").length`)) >= 5, "a coleção sumiu sem o cartão"); console.log("ok: tablet"); process.exit(0);
+
+const { createHash } = await import("node:crypto"); const md = () => createHash("md5").update(adb("exec-out", "screencap", "-p")).digest("hex").slice(0, 5);
+for (const antigo of [1, 0]) { const placar = [];
+  await rodar(`() => { location.hash = "#/"; }`); await dormir(4000); await rodar(`() => Nativo.mandar(0, "antigo", ${antigo})`); await dormir(300);
+  for (const t of ["Heat", "Disco", "Imagem", "Dark", "Disco", "Heat", "Imagem", "Disco", "Imagem", "Heat", "Disco"]) {
+    await rodar(`async () => { location.hash = "#/"; await new Promise((r) => setTimeout(r, 400)); const b = await import("/js/biblioteca.js"), p = await import("/js/player.js"); const it = b.B.itens.find((x) => x.titulo.startsWith("${t}")); location.hash = p.endereco(it.videos[0]); }`);
+    await dormir(5500); const h = [md(), md(), md()], n = await numeros().catch(() => null), x = await tempo().catch(() => -1); placar.push(`${t}:${new Set(h).size === 1 ? "PARADA" : "anda"}(${n?.imagens}i/${x?.toFixed?.(1)}s)`);
+    if (new Set(h).size === 1) foto(`parada-${antigo}-${t}`);
+  }
+  console.log(`DIAG antigo=${antigo} ${placar.join(" ")}`);
+}
+process.exit(1);

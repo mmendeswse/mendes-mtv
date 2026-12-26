@@ -41,7 +41,6 @@ import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.videolan.libvlc.util.VLCVideoLayout;
 
 /** MENDES MTV para tablet: a mesma página do site, levada dentro do aplicativo, com o vídeo do VLC por trás dela. */
 public class Principal extends Activity {
@@ -57,7 +56,7 @@ public class Principal extends Activity {
         String p = guardado.getString("pasta", null); if (p != null) arq.usar(Uri.parse(p));
         if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         FrameLayout tudo = new FrameLayout(this); tudo.setBackgroundColor(Color.BLACK);
-        VLCVideoLayout quadro = new VLCVideoLayout(this); quadro.setVisibility(View.GONE); tudo.addView(quadro, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout quadro = new FrameLayout(this); quadro.setVisibility(View.GONE); tudo.addView(quadro, new FrameLayout.LayoutParams(-1, -1));
         web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT); web.setOverScrollMode(View.OVER_SCROLL_NEVER); tudo.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(tudo); telaToda();
         toca = new Tocador(this, arq, quadro, (x) -> rodar("mendesVLC(" + x + ")"));

@@ -19,6 +19,7 @@ import android.os.SystemClock;
 import android.util.Base64;
 import android.util.Log;
 import android.view.View;
+import android.widget.FrameLayout;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -34,12 +35,12 @@ import org.videolan.libvlc.util.VLCVideoLayout;
 /** Toca com o motor do VLC (libVLC), que conhece todos os formatos. A imagem fica atrás da página, que desenha os botões por cima. */
 final class Tocador {
     interface Aviso { void de(JSONObject x); }
-    private final Activity tela; private final Arquivos arq; private final VLCVideoLayout quadro; private final Aviso aviso;
+    private final Activity tela; private final Arquivos arq; private final FrameLayout quadro; private final Aviso aviso;
     private final Handler principal = new Handler(Looper.getMainLooper()), disco, fim;      // disco: lê os DVDs; fim: encerra vídeos, o que pode demorar
     private LibVLC vlc; private MediaPlayer mp; private ParcelFileDescriptor aberto; private int vez; private boolean abriu;
     private final AudioManager som; private final AudioFocusRequest foco;
 
-    Tocador(Activity tela, Arquivos arq, VLCVideoLayout quadro, Aviso aviso) {
+    Tocador(Activity tela, Arquivos arq, FrameLayout quadro, Aviso aviso) {
         this.tela = tela; this.arq = arq; this.quadro = quadro; this.aviso = aviso;
         disco = linha("disco"); fim = linha("fim");
         som = tela.getSystemService(AudioManager.class);
@@ -78,7 +79,7 @@ final class Tocador {
 
     void tocar(int id, String caminho, double t, int audio, String idioma, int legenda, double ritmo, int volume, boolean parado) {
         parar(); final int minha = vez = id; abriu = false;
-        new Thread(() -> {                                      // abrir no cartão pode demorar
+        Runnable abrir = () -> {
             ParcelFileDescriptor p = null; try { p = abrirArquivo(caminho); } catch (IOException e) { Log.w("MTV", e); }
             final ParcelFileDescriptor q = p; motor();
             principal.post(() -> {
@@ -86,7 +87,8 @@ final class Tocador {
                 if (q == null) { dizer(id, "erro", "qual", "arquivo"); return; }
                 comecar(id, q, Dvd.eh(caminho), t, audio, idioma, legenda, ritmo, volume, parado);
             });
-        }).start();
+        };
+        if (antigo) new Thread(abrir).start(); else fim.post(abrir);
     }
     private void comecar(int id, ParcelFileDescriptor p, boolean dvd, double t, int audio, String idioma, int legenda, double ritmo, int volume, boolean parado) {
         aberto = p; IMedia m = new Media(motor(), p.getFileDescriptor());
@@ -97,7 +99,8 @@ final class Tocador {
         if (legenda >= 0) m.addOption(":sub-track-id=" + legenda);
         final MediaPlayer x = mp = new MediaPlayer(motor()); x.setMedia(m); m.release();
         quadro.setVisibility(View.VISIBLE); quadro.setKeepScreenOn(true);
-        x.attachViews(quadro, null, true, false); som.requestAudioFocus(foco);
+        if (!antigo || quadro.getChildCount() == 0) { quadro.removeAllViews(); quadro.addView(new VLCVideoLayout(tela), new FrameLayout.LayoutParams(-1, -1)); }
+        x.attachViews((VLCVideoLayout) quadro.getChildAt(0), null, true, false); som.requestAudioFocus(foco);
         x.setEventListener((e) -> {
             if (mp != x) return;
             switch (e.type) {
@@ -124,7 +127,9 @@ final class Tocador {
         try { JSONObject i = descrever(m, dvd); if (i != null) i.put("tocando", x.getAudioTrack()); dizer(id, tipo, "d", Math.max(0, x.getLength()) / 1000.0, "info", i == null ? JSONObject.NULL : i); } catch (JSONException e) { Log.w("MTV", e); } finally { m.release(); }
     }
     void pausar() { if (mp != null && mp.isPlaying()) mp.pause(); }
+    private static boolean antigo = false;
     void mandar(int id, String o, double n) {
+        if (o.equals("antigo")) { antigo = n > 0; return; }
         final MediaPlayer x = mp; if (x == null || id != vez) return;
         switch (o) {
             case "play": som.requestAudioFocus(foco); x.play(); break;
@@ -147,7 +152,7 @@ final class Tocador {
         vez = 0; final MediaPlayer x = mp; final ParcelFileDescriptor p = aberto; mp = null; aberto = null;
         quadro.setKeepScreenOn(false);
         if (x == null) { fechar(p); return; }
-        x.setEventListener(null); x.detachViews(); quadro.setVisibility(View.GONE); som.abandonAudioFocusRequest(foco);
+        x.setEventListener(null); x.detachViews(); if (!antigo) quadro.removeAllViews(); quadro.setVisibility(View.GONE); som.abandonAudioFocusRequest(foco);
         fim.post(() -> { x.stop(); x.release(); fechar(p); });
     }
 
