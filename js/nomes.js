@@ -33,17 +33,6 @@ export function juntarDVD(videos) {
 }
 export const nomeDoDVD = (c, raiz) => { if (!DVD.test(c)) return c; const p = c.split("/").slice(0, -2), n = p.at(-1) || raiz || "DVD"; return [...p, n + ".vob"].join("/"); };
 
-/* Cópia com o som convertido: "Filme [AAC].mkv" ao lado de "Filme.mkv" (o programa do Windows usa o mesmo nome). */
-const COPIA = / \[AAC\](?=\.[^./]{2,5}$)/;
-export const ehCopia = (c) => COPIA.test(c);
-export const semCopia = (c) => c.replace(COPIA, "");
-export const nomeDaCopia = (c) => `${semExtensao(semCopia(c))} [AAC].${/\.(mp4|m4v|mov)$/i.test(c) ? "mp4" : "mkv"}`;
-/** Onde existe a cópia, ela fica no lugar do original; o nome continua sendo lido do original. */
-export function trocarPorCopias(arquivos) {
-  const base = (c) => semExtensao(semCopia(c)).toLowerCase(), copias = new Set(arquivos.filter((a) => ehCopia(a.caminho)).map((a) => base(a.caminho)));
-  const datas = new Map(arquivos.filter((a) => !ehCopia(a.caminho)).map((a) => [base(a.caminho), a]));
-  return arquivos.filter((a) => ehCopia(a.caminho) || !copias.has(base(a.caminho))).map((a) => { const o = ehCopia(a.caminho) && datas.get(base(a.caminho)); return { ...a, original: o ? o.caminho : semCopia(a.caminho), data: o ? o.data : a.data }; });
-}
 export const pastaIgnorada = (n) => PASTA_IGNORADA.test(n.trim());
 export const arquivoIgnorado = (n) => ARQUIVO_IGNORADO.test(semExtensao(n));
 

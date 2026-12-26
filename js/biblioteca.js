@@ -2,7 +2,7 @@
 import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
-import { interpretar, legendasDoVideo, normalizar, semExtensao, trocarPorCopias, ehCopia, nomeDoDVD } from "./nomes.js";
+import { interpretar, legendasDoVideo, normalizar, semExtensao, nomeDoDVD } from "./nomes.js";
 import { ajustes, progresso, lista, correcoes } from "./banco.js";
 
 export const eventos = new EventTarget();
@@ -20,9 +20,8 @@ let infos = [];
 function interpretarTudo() {
   const irmaos = {};
   const dir = (c) => c.slice(0, c.lastIndexOf("/") + 1);
-  const todos = trocarPorCopias(B.arquivos);
-  for (const a of todos) irmaos[dir(a.caminho)] = (irmaos[dir(a.caminho)] || 0) + 1;
-  infos = todos.map((a) => { const n = irmaos[dir(a.caminho)]; return { ...a, irmaos: n, ...interpretar(nomeDoDVD(a.original, B.nome), { raiz: B.nome, irmaos: n }) }; });
+  for (const a of B.arquivos) irmaos[dir(a.caminho)] = (irmaos[dir(a.caminho)] || 0) + 1;
+  infos = B.arquivos.map((a) => { const n = irmaos[dir(a.caminho)]; return { ...a, irmaos: n, ...interpretar(nomeDoDVD(a.caminho, B.nome), { raiz: B.nome, irmaos: n }) }; });
 }
 
 const VAZIA = { titulo: "", sinopse: "", poster: "", slogan: "", logo: "" };
@@ -71,8 +70,8 @@ function montarEpisodios(it) {
   const mapa = new Map(), T = ajustes.titulos === "pt" ? "pt" : "en", S = ajustes.sinopses;
   for (let a of it.arquivos) {
     // arquivo com nome de filme que o TMDB diz ser seriado: entra na temporada 1, com o próprio nome
-    if (a.tipo === "filme") a = { ...a, temporada: 1, episodios: [], nomeEpisodio: semExtensao(a.original.split("/").pop()) };
-    const e = a.episodios[0] ?? null, nome = a.original.split("/").pop();
+    if (a.tipo === "filme") a = { ...a, temporada: 1, episodios: [], nomeEpisodio: semExtensao(a.caminho.split("/").pop()) };
+    const e = a.episodios[0] ?? null, nome = a.caminho.split("/").pop();
     const k = `${a.temporada}x${e ?? nome}`;
     const antiga = a.grupo + (a.parte ? "|p" + a.parte : "");     // onde parou, de quando ainda contava como filme
     if (a.tipo === "filme" && it.arquivos.length === 1 && progresso[antiga]) progresso[`${a.grupo}|${k}`] ||= progresso[antiga];
@@ -111,13 +110,12 @@ export async function atualizar({ nova = false } = {}) {
     // HD desconectado ou pasta esvaziada: não apaga a biblioteca que já estava montada
     if (!r.videos.length && (nova || B.arquivos.length)) throw new Error(nova ? "semvideos" : "vazia");
     const datas = new Map(nova ? [] : B.arquivos.map((a) => [a.caminho, a.data])), novos = r.videos.filter((c) => !datas.has(c));
-    const vazias = new Set();                        // cópia de som que ficou pela metade: não conta
     let i = 0;
-    await Promise.all(Array.from({ length: 8 }, async () => { while (i < novos.length) { const c = novos[i++]; try { const f = await pasta.abrir(B.pasta, c); if (ehCopia(c) && !f.size) vazias.add(c); else datas.set(c, f.lastModified); } catch { datas.set(c, 0); } } }));
-    B.arquivos = r.videos.filter((c) => !vazias.has(c)).map((caminho) => ({ caminho, data: datas.get(caminho) || 0 })); B.legendas = r.legendas;
+    await Promise.all(Array.from({ length: 8 }, async () => { while (i < novos.length) { const c = novos[i++]; try { datas.set(c, (await pasta.abrir(B.pasta, c)).lastModified); } catch { datas.set(c, 0); } } }));
+    B.arquivos = r.videos.map((caminho) => ({ caminho, data: datas.get(caminho) || 0 })); B.legendas = r.legendas;
     interpretarTudo(); montar();
     await banco.gravar("indice", { nome: B.nome, arquivos: B.arquivos, legendas: B.legendas });
-    return { total: r.videos.length, novos: novos.length - vazias.size, erros: r.erros };
+    return { total: r.videos.length, novos: novos.length, erros: r.erros };
   } finally { B.varrendo = false; avisar("estado"); avisar("mudou"); if (B.itens.length) completar(); }
 }
 
@@ -243,7 +241,7 @@ export function continuar() {
   }
   return r.sort((a, b) => b.q - a.q);
 }
-export const legendas = (v) => legendasDoVideo(v.arquivo.original, B.legendas, v.arquivo.irmaos);
+export const legendas = (v) => legendasDoVideo(v.arquivo.caminho, B.legendas, v.arquivo.irmaos);
 export const arquivo = (caminho) => pasta.abrir(B.pasta, caminho);
 export const acesso = async (pedir) => (B.pasta ? pasta.permissao(B.pasta, pedir) : "denied");
 export const generos = (itens) => { const c = {}; for (const i of itens) for (const g of i.generos) c[g] = (c[g] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1]); };
