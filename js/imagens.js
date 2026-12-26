@@ -15,6 +15,7 @@ export function imagensDe(itens) {
   for (const it of itens) {
     const f = it.ficha; if (!f) continue;
     por(0, it.poster, "w500");                       // pode ser a capa que a pessoa escolheu
+    if (it.logo && !it.logo.startsWith("data:")) por(1, it.logo, "w500");
     for (const l of [f.en, f.pt]) { por(0, l?.poster, "w500"); por(1, l?.logo, "w500"); }
     por(1, f.fundo, "w1280");
     for (const p of it.colecao?.partes || []) por(2, p.poster, "w500");

@@ -49,6 +49,15 @@ function linguaDe(it) {
   const pt = f.idioma ? f.idioma === "pt" : f.original === f.pt.titulo && f.original !== f.en.titulo;
   return pt || ehConhecido(f) || (f.idioma && f.idioma !== "en" && nomeBrasileiro(f, it.arquivos.map((a) => a.titulo))) ? "pt" : T;
 }
+/** O logo na língua do nome mostrado; sem ele, o de outra língua. "exato": o nome foi escolhido de propósito, então só serve logo com esse mesmo nome. */
+function logoDe(f, T, exato, titulo) {
+  if (!f) return "";
+  const l = f.logos || [f.pt, f.en].flatMap((x, i) => (x.logo ? [{ c: x.logo, l: i ? "en" : "pt" }] : [])), orig = f.idioma || "";
+  const nome = { pt: f.pt.titulo, en: f.en.titulo, [orig || "-"]: f.original }, ordem = T === "pt" ? ["pt", "en", "", orig] : T === "original" ? [orig, "", "en", "pt"] : ["en", "", "pt", orig];
+  const igual = (x) => normalizar(nome[x] || "") === normalizar(titulo);
+  if (exato) { const x = ["pt", "en", orig].filter(igual).map((y) => l.find((z) => z.l === y)).find(Boolean) || (igual("pt") || igual("en") || igual(orig) ? l.find((z) => !z.l) : null); return x?.c || ""; }
+  return (ordem.map((x) => l.find((y) => y.l === x)).find(Boolean) || l[0])?.c || "";
+}
 function vestir(it) {
   const f = it.ficha, T = it.lingua = linguaDe(it), v = [...it.chaves].map((k) => visuais[k]).find(Boolean) || {}, t = f?.[T === "pt" ? "pt" : "en"] || VAZIA, o = f?.[T === "pt" ? "en" : "pt"] || VAZIA;
   const s = f?.[ajustes.sinopses] || VAZIA, s2 = f?.[ajustes.sinopses === "pt" ? "en" : "pt"] || VAZIA;
@@ -58,7 +67,8 @@ function vestir(it) {
   it.busca = normalizar([it.titulo, ...it.outros, it.info.titulo, ...(f?.elenco || []).slice(0, 6).map((c) => c.nome), ...(f?.por || [])].join(" "));
   it.sinopse = s.sinopse || s2.sinopse; it.sinopseReserva = !s.sinopse && !!s2.sinopse; it.slogan = s.slogan;
   it.poster = v.poster || it.automatico.poster;
-  it.logo = v.titulo ? (v.titulo === f?.pt.titulo ? f.pt.logo : v.titulo === f?.en.titulo ? f.en.logo : "") : T === "original" ? "" : t.logo; it.fundo = f?.fundo || "";
+const automatico = logoDe(f, T, T !== ajustes.titulos || !!v.titulo, it.titulo);
+  it.automatico.logo = automatico; it.logo = v.logo === "nenhum" ? "" : v.logo || automatico; it.fundo = f?.fundo || "";
   it.ano = f?.ano || it.info.ano; it.nota = f?.nota || 0; it.minutos = f?.minutos || 0; it.generos = f?.generos || []; it.classificacao = f?.classificacao || "";
   it.colecao = it.tipo === "filme" ? sequencia(f) : null;
   if (it.tipo === "serie") montarEpisodios(it); else montarFilme(it);
@@ -162,6 +172,8 @@ function faltaColecao(f, info, tudo) {
   const c = B.fichas.get("colecao:" + f.colecao);
   return !c || ((tudo || !c.partes.some((p) => p.id === f.id)) && Date.now() - c.em > (tudo ? DIA : 7 * DIA));
 }
+/** Ficha sem a lista de logos: pede uma vez. */
+const faltaLogos = (f) => !!f.id && f.logos === undefined;
 /** Ficha antiga, sem o idioma, de uma pasta com o nome em português: precisa dele para escolher o nome. */
 const faltaIdioma = (f, info) => !!f.id && f.idioma === undefined && f.pt.titulo !== f.en.titulo && nomeBrasileiro(f, [info.titulo]);
 const colecoes = new Map();                          // dois filmes da mesma coleção não a pedem duas vezes
@@ -176,7 +188,7 @@ export async function completar({ tudo = false } = {}) {
   const fila = [];
   if (ajustes.chave && navigator.onLine !== false) for (const [k, g] of juntarGrupos()) {
     const f = B.fichas.get(k);
-    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length || faltaColecao(f, g.info, tudo) || faltaIdioma(f, g.info)) fila.push([k, g]);
+    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length || faltaColecao(f, g.info, tudo) || faltaIdioma(f, g.info) || faltaLogos(f)) fila.push([k, g]);
   }
   if (fila.length) {
     B.buscando = { feito: 0, total: fila.length }; B.parou = ""; avisar("estado");
@@ -208,13 +220,14 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
     if (f.colecao === undefined) f = { ...f, colecao: await tmdb.colecaoDe(f.id) };
     if (faltaColecao(f, g.info, tudo)) await pegarColecao(f.colecao);
   }
+  if (faltaLogos(f)) f = { ...f, logos: await tmdb.logos(f.tipo || g.info.tipo, f.id) };
   if (faltaIdioma(f, g.info)) f = { ...f, idioma: await tmdb.idiomaDe(f.tipo || g.info.tipo, f.id) };
   B.fichas.set(k, f); await banco.gravarFicha(k, f);
 }
 /** Guarda o nome e a capa escolhidos; vazio volta ao automático. */
-export function mudarVisual(it, { titulo, poster }) {
-  const x = {}; if (titulo && titulo !== it.automatico.titulo) x.titulo = titulo; if (poster && poster !== it.automatico.poster) x.poster = poster;
-  for (const k of it.chaves) if (x.titulo || x.poster) visuais[k] = x; else delete visuais[k];
+export function mudarVisual(it, { titulo, poster, logo }) {
+  const x = {}; if (titulo && titulo !== it.automatico.titulo) x.titulo = titulo; if (poster && poster !== it.automatico.poster) x.poster = poster; if (logo) x.logo = logo;
+  for (const k of it.chaves) if (x.titulo || x.poster || x.logo) visuais[k] = x; else delete visuais[k];
   const ok = banco.salvarVisuais(), k = [...it.chaves][0]; montar(); avisar("mudou"); avisar("completo", {});
   return ok === false ? null : B.itens.find((i) => i.chaves.has(k));
 }

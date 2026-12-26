@@ -36,7 +36,7 @@ export const salvarPerfis = () => salvar("perfis", perfis);
 export const ajustes = { ...lerLS("ajustes", { chave: "", caminho: "" }) };
 export const progresso = {}, lista = {}, audios = {};    // audios: grupo → { idioma, titulo } escolhido naquela série ou filme
 export const correcoes = lerLS("correcoes", {});     // grupo → título certo no TMDB: "serie:31581" (ou só o número, nos antigos)
-export const visuais = lerLS("visuais", {});         // grupo → { titulo, poster }: o nome e a capa que a pessoa escolheu
+export const visuais = lerLS("visuais", {});         // grupo → { titulo, poster, logo }: o que a pessoa escolheu. logo: caminho no TMDB, imagem "data:" ou "nenhum"
 
 // os objetos são os mesmos a vida toda; ao trocar de perfil, muda só o conteúdo
 const encher = (alvo, novo) => { for (const k of Object.keys(alvo)) delete alvo[k]; Object.assign(alvo, novo); };
@@ -105,7 +105,8 @@ export function importar(texto) {
   for (const [k, v] of Object.entries(objeto(d.visuais))) {
     const x = {}; if (typeof v?.titulo === "string" && v.titulo) x.titulo = v.titulo.slice(0, 120);
     if (typeof v?.poster === "string" && /^\/[\w-]+\.(jpg|jpeg|png|webp)$/i.test(v.poster)) x.poster = v.poster;
-    if (x.titulo || x.poster) visuais[k] = x;
+    if (typeof v?.logo === "string" && /^(nenhum|\/[\w-]+\.(jpg|jpeg|png|webp)|data:image\/(png|webp);base64,[\w+/=]{1,200000})$/i.test(v.logo)) x.logo = v.logo;
+    if (x.titulo || x.poster || x.logo) visuais[k] = x;
   }
   salvarCorrecoes(); salvarVisuais(); salvar("ajustes", { chave: ajustes.chave, caminho: ajustes.caminho });
   usarPerfil(perfis.atual);

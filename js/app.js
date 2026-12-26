@@ -266,18 +266,24 @@ $$("dialog:not(#quem)").forEach((d) => d.addEventListener("click", (e) => { if (
 
 /* ---------- corrigir título ---------- */
 function corrigir(it) {
-  const f = it.ficha, d = $("#corrigir"), v = { titulo: it.titulo, poster: it.poster };
+  const f = it.ficha, d = $("#corrigir"), v = { titulo: it.titulo, poster: it.poster, logo: it.visual.logo || "" };
   const nomes = f ? [["Português", f.pt.titulo, f.pt.poster], ["Inglês", f.en.titulo, f.en.poster], ["Original", f.original, ""]].filter((x, i, l) => x[1] && l.findIndex((y) => y[1] === x[1]) === i) : [];
   d.innerHTML = `<header><h2>Corrigir título</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo">
-    <form id="c-visual"><h3><label for="c-nome">Nome e capa</label></h3><input id="c-nome" maxlength="120" autocomplete="off" value="${esc(it.titulo)}" placeholder="${esc(it.automatico.titulo)}">
+    <form id="c-visual"><h3><label for="c-nome">Nome, capa e logo</label></h3><input id="c-nome" maxlength="120" autocomplete="off" value="${esc(it.titulo)}" placeholder="${esc(it.automatico.titulo)}">
       ${nomes.length ? `<div class="c-nomes">${nomes.map(([l, t, p]) => `<button type="button" class="botao" data-nome="${esc(t)}" data-poster="${esc(p)}"><small>${l}</small>${esc(t)}</button>`).join("")}</div>` : ""}
       ${f ? '<div class="c-capas" role="group" aria-label="Capas"></div><p class="ajuda" id="c-aviso" role="status"></p>' : ""}
-      <div class="acoes"><button class="botao forte">Salvar</button>${it.visual.titulo || it.visual.poster ? '<button type="button" class="botao" data-auto>Voltar ao automático</button>' : ""}</div></form>
+      <h3>Logo</h3><p class="ajuda">Aparece no lugar do nome, na página do título.</p><div class="c-logos" role="group" aria-label="Logos"></div>
+      <div class="acoes"><button class="botao forte">Salvar</button>${it.visual.titulo || it.visual.poster || it.visual.logo ? '<button type="button" class="botao" data-auto>Voltar ao automático</button>' : ""}</div></form>
     <section><h3>Não é este título?</h3>${ajustes.chave ? `<form id="c-busca"><input type="search" value="${esc(it.info.titulo)}" aria-label="Nome no TMDB"><button class="botao">Procurar</button></form><div class="achados" role="status"></div>` : '<p>Para procurar outro, coloque sua chave do TMDB nos ajustes.</p>'}</section></div>`;
   const nome = $("#c-nome", d), marcar = () => {
     $$("[data-capa]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.capa === v.poster)); $$("[data-nome]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.nome === v.titulo));
   };
-  let todas = [];
+  let todas = [], meu = v.logo.startsWith("data:") ? v.logo : "";
+  const logos = () => {
+    const l = [...new Set([it.automatico.logo, meu, v.logo !== "nenhum" && v.logo, ...(f?.logos || []).map((x) => x.c)].filter(Boolean))].slice(0, 24), atual = v.logo || it.automatico.logo || "nenhum";
+    $(".c-logos", d).innerHTML = l.map((c, i) => `<button type="button" data-logo="${esc(c)}" aria-label="Logo ${i + 1}" aria-pressed="${c === atual}"><img src="${esc(tmdb.imagem(c, "w500"))}" alt="" loading="lazy"></button>`).join("") + `<button type="button" data-logo="nenhum" aria-pressed="${atual === "nenhum"}">Nome escrito</button><button type="button" data-meu>${icone("pasta")}Imagem do computador…</button>`;
+  };
+  logos();
   const capas = (l) => {
     if (!f) return; todas = [...new Set([it.poster, f.pt.poster, f.en.poster, ...todas, ...l].filter(Boolean))];
     // as fichas guardam a w500, que aparece sem internet; as outras vêm menores
@@ -285,11 +291,13 @@ function corrigir(it) {
   };
   const salvar = (x) => {
     const n = bib.mudarVisual(it, x); if (!n) return aviso("Não há espaço no navegador para guardar.");
-    d.close(); desenhar({ manter: true }); aviso(x.titulo ? "Nome e capa guardados." : "Nome e capa automáticos de novo.");
+    d.close(); desenhar({ manter: true }); aviso(x.titulo ? "Guardado." : "Nome, capa e logo automáticos de novo.");
   };
   nome.oninput = () => { v.titulo = nome.value.trim(); marcar(); };
   $("#c-visual", d).onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.logo) { v.logo = b.dataset.logo === it.automatico.logo ? "" : b.dataset.logo; return logos(); }
+    if ("meu" in b.dataset) return logoDoComputador().then((x) => { if (x) { meu = v.logo = x; logos(); } }, () => aviso("Não consegui ler essa imagem."));
     if (b.dataset.capa) v.poster = b.dataset.capa;
     else if (b.dataset.nome) { nome.value = v.titulo = b.dataset.nome; if (b.dataset.poster) v.poster = b.dataset.poster; }
     else if ("auto" in b.dataset) return salvar({});
@@ -301,6 +309,22 @@ function corrigir(it) {
   if (ajustes.chave) procurarTitulo(it, d);
   d.showModal();
 }
+/** Diminui a imagem escolhida e devolve como "data:", que cabe junto dos outros dados e vai no backup. */
+const logoDoComputador = () => new Promise((ok, erro) => {
+  const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.id = "campo-logo"; i.hidden = true; document.body.append(i);
+  i.oncancel = () => { i.remove(); ok(null); };
+  i.onchange = async () => {
+    try {
+      const url = await new Promise((r, n) => { const l = new FileReader(); l.onload = () => r(l.result); l.onerror = n; l.readAsDataURL(i.files[0]); }), g = new Image(); g.src = url; await g.decode();
+      const w = g.naturalWidth || 500, h = g.naturalHeight || 200, c = document.createElement("canvas");
+      for (const lado of [500, 380, 280, 200]) {
+        const e = Math.min(1, lado / w, (lado * 0.6) / h); c.width = Math.max(1, Math.round(w * e)); c.height = Math.max(1, Math.round(h * e)); c.getContext("2d").drawImage(g, 0, 0, c.width, c.height);
+        const x = c.toDataURL("image/webp", 0.85); if (x.length < 60000 || lado === 200) return ok(x);
+      }
+    } catch (e) { erro(e); } finally { i.remove(); }
+  };
+  i.click();
+});
 function procurarTitulo(it, d) {
   const l = $(".achados", d), procurar = async () => {
     l.textContent = "Procurando…";
