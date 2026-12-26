@@ -52,7 +52,7 @@ final class Tocador {
     void encerrar() { parar(); try { tela.unregisterReceiver(semFone); } catch (IllegalArgumentException e) { /* não estava ligado */ } fim.post(() -> { synchronized (this) { if (vlc != null) vlc.release(); vlc = null; } fim.getLooper().quitSafely(); disco.getLooper().quitSafely(); }); }
     private static Handler linha(String n) { HandlerThread t = new HandlerThread(n); t.start(); return new Handler(t.getLooper()); }
     private synchronized LibVLC motor() {
-        if (vlc == null) { ArrayList<String> o = new ArrayList<>(); o.add("--no-sub-autodetect-file"); o.add("--no-video-title-show"); o.add("--audio-time-stretch"); vlc = new LibVLC(tela.getApplicationContext(), o); }
+        if (vlc == null) { ArrayList<String> o = new ArrayList<>(); o.add("--no-sub-autodetect-file"); o.add("--no-video-title-show"); o.add("-vv"); o.add("--audio-time-stretch"); vlc = new LibVLC(tela.getApplicationContext(), o); }
         return vlc;
     }
     private ParcelFileDescriptor abrirArquivo(String c) throws IOException { return Dvd.eh(c) ? Dvd.abrir(tela, arq, c, disco) : arq.abrir(c); }
