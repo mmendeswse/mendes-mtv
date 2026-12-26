@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("mendes", {
   listar: () => ipcRenderer.invoke("listar"),
   info: (c) => ipcRenderer.invoke("info", c),
   caminho: (c) => ipcRenderer.invoke("caminho", c),
+  video: (c) => ipcRenderer.invoke("video", c),
   vlc: (id, c, op) => ipcRenderer.invoke("vlc", id, c, op),
   lugar: () => ipcRenderer.invoke("lugar"),
   levarParaHD: () => ipcRenderer.invoke("levarParaHD"),

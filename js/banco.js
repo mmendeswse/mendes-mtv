@@ -34,7 +34,7 @@ export const perfilAtual = () => perfis.todos.find((p) => p.id === perfis.atual)
 export const salvarPerfis = () => salvar("perfis", perfis);
 
 export const ajustes = { ...lerLS("ajustes", { chave: "", caminho: "" }) };
-export const progresso = {}, lista = {};
+export const progresso = {}, lista = {}, audios = {};    // audios: grupo → { idioma, titulo } escolhido naquela série ou filme
 export const correcoes = lerLS("correcoes", {});     // grupo → título certo no TMDB: "serie:31581" (ou só o número, nos antigos)
 export const visuais = lerLS("visuais", {});         // grupo → { titulo, poster }: o nome e a capa que a pessoa escolheu
 
@@ -43,7 +43,7 @@ const encher = (alvo, novo) => { for (const k of Object.keys(alvo)) delete alvo[
 const lerGostos = (id) => ({ ...GOSTOS, ...(id === "p1" ? gostosDe(lerLS("ajustes", {})) : {}), ...gostosDe(lerLS("gostos" + sufixo(id), {})) });
 export function usarPerfil(id) {
   perfis.atual = id; salvarPerfis();
-  encher(progresso, lerLS("progresso" + sufixo(id), {})); encher(lista, lerLS("lista" + sufixo(id), {}));
+  encher(progresso, lerLS("progresso" + sufixo(id), {})); encher(lista, lerLS("lista" + sufixo(id), {})); encher(audios, lerLS("audios" + sufixo(id), {}));
   Object.assign(ajustes, lerGostos(id));
 }
 usarPerfil(perfis.atual);
@@ -52,19 +52,20 @@ export function criarPerfil(dados) { const p = { id: novoId(), nome: "", avatar:
 export function excluirPerfil(id) {
   if (perfis.todos.length < 2) return;
   perfis.todos = perfis.todos.filter((p) => p.id !== id);
-  for (const k of ["progresso", "lista", "gostos"]) localStorage.removeItem(P + k + sufixo(id));
+  for (const k of ["progresso", "lista", "audios", "gostos"]) localStorage.removeItem(P + k + sufixo(id));
   if (perfis.atual === id) usarPerfil(perfis.todos[0].id); else salvarPerfis();
 }
 
 export const salvarAjustes = () => { salvar("ajustes", { chave: ajustes.chave, caminho: ajustes.caminho }); salvar("gostos" + sufixo(perfis.atual), gostosDe(ajustes)); };
 export const salvarProgresso = () => salvar("progresso" + sufixo(perfis.atual), progresso);
 export const salvarLista = () => salvar("lista" + sufixo(perfis.atual), lista);
+export const salvarAudios = () => salvar("audios" + sufixo(perfis.atual), audios);
 export const salvarCorrecoes = () => salvar("correcoes", correcoes);
 export const salvarVisuais = () => salvar("visuais", visuais);
 
 export function exportar() {                          // a chave do TMDB não vai no arquivo
   return JSON.stringify({ app: "mendes-mtv", versao: 2, data: new Date().toISOString(), caminho: ajustes.caminho, correcoes, visuais,
-    perfis: perfis.todos.map(({ id, nome, avatar }) => ({ nome, avatar, gostos: lerGostos(id), progresso: lerLS("progresso" + sufixo(id), {}), lista: lerLS("lista" + sufixo(id), {}) })) }, null, 1);
+    perfis: perfis.todos.map(({ id, nome, avatar }) => ({ nome, avatar, gostos: lerGostos(id), progresso: lerLS("progresso" + sufixo(id), {}), lista: lerLS("lista" + sufixo(id), {}), audios: lerLS("audios" + sufixo(id), {}) })) }, null, 1);
 }
 const objeto = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
 /** Só aceita o que o próprio site grava: um arquivo mexido não injeta endereço nem código. */
@@ -80,10 +81,11 @@ export function avatarSeguro(a) {
   return r;
 }
 function juntar(id, x) {                              // em cada item vale o registro mais recente
-  const p = lerLS("progresso" + sufixo(id), {}), l = lerLS("lista" + sufixo(id), {});
+  const p = lerLS("progresso" + sufixo(id), {}), l = lerLS("lista" + sufixo(id), {}), s = lerLS("audios" + sufixo(id), {});
   for (const [k, v] of Object.entries(objeto(x.progresso))) if (v && typeof v === "object" && (!p[k] || (p[k].q || 0) < (v.q || 0))) p[k] = { t: +v.t || 0, d: +v.d || 0, v: !!v.v, q: +v.q || 0 };
   for (const [k, v] of Object.entries(objeto(x.lista))) l[k] ||= +v || Date.now();
-  salvar("progresso" + sufixo(id), p); salvar("lista" + sufixo(id), l);
+  for (const [k, v] of Object.entries(objeto(x.audios))) if (v && typeof v === "object") s[k] ||= { idioma: String(v.idioma || "").slice(0, 12), titulo: String(v.titulo || "").slice(0, 80) };
+  salvar("audios" + sufixo(id), s); salvar("progresso" + sufixo(id), p); salvar("lista" + sufixo(id), l);
   salvar("gostos" + sufixo(id), { ...lerGostos(id), ...gostosDe(objeto(x.gostos)) });
 }
 export function importar(texto) {

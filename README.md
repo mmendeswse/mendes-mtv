@@ -95,6 +95,13 @@ e DTS fica mudo, e H.265 depende da placa de vídeo. Nesses casos o site avisa e
 [VLC](https://www.videolan.org/vlc/) abre do ponto em que você parou; em séries, com os episódios seguintes.
 Legendas e áudios embutidos no MKV só podem ser trocados no VLC.
 
+### Todos os vídeos dentro do programa
+
+O programa toca na própria janela o que o Chrome não conhece: AVI, WMV, TS, DVD (pasta ou ISO), H.265, som AC-3 e DTS. Ele leva o
+[FFmpeg](https://ffmpeg.org) junto e converte na hora, sem gravar nada no HD. Quando o arquivo tem mais de um áudio, o botão
+**Áudio** deixa escolher; a escolha vale para a série toda e para cada perfil. As legendas de dentro do arquivo também aparecem.
+No DVD, toca o vídeo principal, sem os menus nem as legendas do disco. O VLC só abre pelo botão.
+
 ### O programa no HD, e os vídeos no computador
 
 No programa, em Ajustes, "HD e computador":
@@ -104,7 +111,6 @@ No programa, em Ajustes, "HD e computador":
 - **Copiar tudo para este computador** copia vídeos, legendas e capas para a pasta que você escolher, com perfis e onde parou,
   e passa a ler de lá. Nada é apagado do HD. Se parar no meio, continua com o que falta.
 
-O VLC usado é o do computador. Sem ele, serve um VLC portátil numa pasta `VLC` dentro de `MENDES MTV`.
 
 ## Privacidade
 
@@ -130,6 +136,7 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/perfis.js` | Perfis e editor de avatar (`dados/personagens.json` é a galeria, a mesma do app de finanças) |
 | `js/banco.js` | O que fica guardado no navegador, e o backup |
 | `js/imagens.js`, `js/guarda.js` | Baixam e guardam as imagens e as cópias do site |
+| `js/conversa.js` | No programa: recebe o vídeo convertido (com `computador/converter.cjs` e `computador/dvd.cjs`) |
 | `js/mudar.js` | No programa: levar para o HD e copiar para o computador (com `computador/mudanca.cjs`) |
 | `js/quadros.js` | Tira a foto dos vídeos que não têm imagem no TMDB |
 | `sw.js` | Entrega as cópias guardadas e abre o site sem internet |

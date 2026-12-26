@@ -55,13 +55,12 @@ export async function mostrar() {
     $("#m-texto", s).textContent = M.texto; $("#m-nome", s).textContent = M.nome || ""; if (M.parte) $("progress", s).value = M.parte; else $("progress", s).removeAttribute("value"); return;
   }
   const l = lugar ||= await pc.lugar(); if (M.agora || !s.isConnected) return;
-  const botao = (q, t) => `<button class="botao" data-mudar="${q}">${t}</button>`, noDisco = l.junto || !l.destino;
+  const botao = (q, t) => `<button class="botao" data-mudar="${q}">${t}</button>`;
   s.innerHTML = `<h3>HD e computador</h3>${M.recado ? `<p role="status">${esc(M.recado)}</p>` : ""}
     ${l.portatil ? `<p>Este programa guarda tudo ao lado dele, em ${esc(l.programa)}. Leve a pasta inteira para onde quiser.</p>` : ""}
     ${!l.destino ? "<p>Escolha primeiro a pasta dos vídeos.</p>" : l.junto ? `<p>O programa e os vídeos estão no mesmo disco.</p>` : `<div class="acoes">${botao("hd", l.noHD ? "Atualizar o programa do HD" : "Colocar o programa no HD")}${botao("aqui", "Copiar tudo para este computador")}${l.noHD ? botao("dados", "Trazer os dados do HD") + botao("abrir", "Fechar e abrir o do HD") : ""}</div>
     <p class="ajuda">No HD, o programa fica em ${esc(l.destino)} e abre em qualquer Windows, sem instalar, com capas, perfis, chave do TMDB e onde parou. Copiar para o computador não apaga nada do HD.</p>`}
-    ${l.portatil && l.junto ? `<p class="ajuda">Para ter os vídeos no computador, <a href="https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe" target="_blank" rel="noopener">instale o programa nele</a>, escolha a pasta do HD e use “Copiar tudo para este computador”.</p>` : ""}
-    ${noDisco && !l.portatil ? "" : `<p class="ajuda">O computador precisa ter o VLC para AVI, DVD e som AC-3 ou DTS. Um VLC portátil, numa pasta “VLC” ao lado do programa, também serve.</p>`}`;
+    ${l.portatil && l.junto ? `<p class="ajuda">Para ter os vídeos no computador, <a href="https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe" target="_blank" rel="noopener">instale o programa nele</a>, escolha a pasta do HD e use “Copiar tudo para este computador”.</p>` : ""}`;
 }
 document.addEventListener("click", async (e) => {
   const q = e.target.closest("[data-mudar]")?.dataset.mudar; if (!q) return;
