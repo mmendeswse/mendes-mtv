@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- O site só pode falar com o TMDB; nada mais sai daqui -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.themoviedb.org; img-src 'self' https://image.tmdb.org data:; media-src blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<!-- O site só pode falar com o TMDB (fichas) e o AniList (personagens do avatar); nada mais sai daqui -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.themoviedb.org https://graphql.anilist.co https://s4.anilist.co https://image.tmdb.org; img-src 'self' https://image.tmdb.org https://s4.anilist.co data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b0b0f">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Seus filmes e séries do HD, com capas, sinopses e episódios, direto no navegador.">
-<title>Mendes MTV</title>
+<title>MENDES MTV</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Mendes MTV">
+<meta name="apple-mobile-web-app-title" content="MENDES MTV">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.json">
 <link rel="preload" href="assets/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
@@ -24,18 +24,21 @@
 <body>
 <div id="ambiente" aria-hidden="true"></div>
 <header id="barra">
-  <a class="marca" href="#/" aria-label="Mendes MTV, início">Mendes <b>MTV</b></a>
+  <a class="marca" href="#/" aria-label="MENDES MTV, início">MENDES <b>MTV</b></a>
   <span id="trabalho" role="status" hidden></span>
   <div class="capsula">
     <nav id="menu" aria-label="Principal"><a href="#/">Início</a><a href="#/filmes">Filmes</a><a href="#/series">Séries</a><a href="#/lista">Minha lista</a></nav>
     <label class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="busca" type="search" placeholder="Buscar" aria-label="Buscar título ou ator" autocomplete="off"></label>
     <button class="redondo" data-acao="ajustes" aria-label="Ajustes" title="Ajustes"></button>
+    <button id="eu" data-acao="perfis"></button>
   </div>
 </header>
 <div id="faixa" role="status" hidden></div>
-<main id="tela"><noscript>O Mendes MTV precisa de JavaScript.</noscript></main>
+<main id="tela"><noscript>O MENDES MTV precisa de JavaScript.</noscript></main>
 <div id="player" hidden></div>
 <dialog id="ajustes" class="janela" aria-label="Ajustes"></dialog>
+<dialog id="quem" aria-label="Perfis"></dialog>
+<dialog id="editar" class="janela" aria-label="Editar perfil"></dialog>
 <dialog id="corrigir" class="janela" aria-label="Corrigir título"></dialog>
 <dialog id="caminho" class="janela pequena" aria-label="Caminho da pasta"></dialog>
 <div id="aviso" role="status"></div>

@@ -1,0 +1,50 @@
+# Monta o instalador do Windows. No PR, só confere; na main, publica em Releases quando a versão de computador/package.json é nova.
+name: Programa para Windows
+on:
+  pull_request:
+    paths: ["computador/**", "js/**", "css/**", "index.html", "sw.js", "programa/**", ".github/workflows/programa.yml"]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  instalador:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test testes/*.test.mjs
+        shell: bash
+      - run: npm ci
+        working-directory: computador
+      - run: npm run instalador
+        working-directory: computador
+      - name: Instala e abre de verdade
+        shell: pwsh
+        run: |
+          $i = Start-Process -FilePath computador/dist/MENDES-MTV-Instalador.exe -ArgumentList '/S' -PassThru -Wait
+          if ($i.ExitCode -ne 0) { throw "instalador: $($i.ExitCode)" }
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/MENDES MTV.exe'
+          if (-not (Test-Path $exe)) { throw 'não instalou' }
+          node computador/testar.mjs "$exe"
+      - name: Conversor de som no PowerShell do Windows
+        shell: cmd
+        run: |
+          mkdir "%RUNNER_TEMP%\Filmes e Séries"
+          set MTV_SEM_PERGUNTA=1
+          echo.| programa\converter-som.cmd "%RUNNER_TEMP%\Filmes e Séries" > saida.txt 2>&1
+          type saida.txt
+          findstr /C:"Nada para converter" saida.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: MENDES-MTV-Instalador, path: computador/dist/MENDES-MTV-Instalador.exe, if-no-files-found: error }
+      - name: Publica a versão nova
+        if: github.event_name == 'push'
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v="v$(node -p "require('./computador/package.json').version")"
+          if gh release view "$v" >/dev/null 2>&1; then echo "$v já existe"; exit 0; fi
+          gh release create "$v" computador/dist/MENDES-MTV-Instalador.exe --target "$GITHUB_SHA" --title "MENDES MTV $v para Windows" --notes "Baixe o MENDES-MTV-Instalador.exe e dê dois cliques. Se o Windows avisar que não conhece o programa, escolha Mais informações e Executar assim mesmo."

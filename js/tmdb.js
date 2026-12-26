@@ -26,11 +26,11 @@ async function pedir(rota, params = {}, chave = ajustes.chave) {
 export const testarChave = (chave) => pedir("/authentication", {}, chave).then((r) => { if (!r) throw new ErroTMDB("chave", "Chave do TMDB recusada"); });
 
 const rotaTipo = (t) => (t === "serie" ? "tv" : "movie");
-const resumo = (r) => ({ id: r.id, titulo: r.title || r.name, original: r.original_title || r.original_name, ano: +(r.release_date || r.first_air_date || "").slice(0, 4) || null, poster: r.poster_path, sinopse: r.overview });
+const resumo = (tipo) => (r) => ({ id: r.id, tipo, titulo: r.title || r.name, original: r.original_title || r.original_name, ano: +(r.release_date || r.first_air_date || "").slice(0, 4) || null, poster: r.poster_path, sinopse: r.overview });
 export async function buscar(tipo, texto, ano) {
   // em pt-BR a resposta traz o nome em português e o original, então os dois podem casar com o arquivo
   const r = await pedir("/search/" + rotaTipo(tipo), { query: texto, language: "pt-BR", [tipo === "serie" ? "first_air_date_year" : "year"]: ano });
-  return (r?.results || []).map(resumo);
+  return (r?.results || []).map(resumo(tipo));
 }
 export function melhor(resultados, titulo, ano) {
   const alvo = normalizar(titulo); let m = null, pm = -99;
@@ -41,12 +41,16 @@ export function melhor(resultados, titulo, ano) {
   });
   return m;
 }
+/** Procura no tipo que o nome do arquivo sugere; sem resultado, procura no outro: um seriado pode estar na pasta de filmes. */
 export async function identificar(tipo, info) {
+  return (await procurar(tipo, info)) || procurar(tipo === "serie" ? "filme" : "serie", info);
+}
+async function procurar(tipo, info) {
   const nomes = [info.titulo, ...(info.alternativas || [])], tentativas = [];
   for (const n of nomes) if (info.ano) tentativas.push([n, info.ano]);
   for (const n of nomes) tentativas.push([n, null]);
   if (info.ano) tentativas.push([`${info.titulo} ${info.ano}`, null]);   // "Wonder Woman 1984"
-  for (const [n, a] of tentativas) { const r = melhor(await buscar(tipo, n, a), n, info.ano); if (r) return r.id; }
+  for (const [n, a] of tentativas) { const r = melhor(await buscar(tipo, n, a), n, info.ano); if (r) return { id: r.id, tipo }; }
   return null;
 }
 
@@ -67,8 +71,19 @@ export async function ficha(tipo, id) {
     classificacao: (br?.rating || br?.release_dates?.map((x) => x.certification).find(Boolean) || "").trim(),
     elenco: (pt.credits?.cast || []).slice(0, 12).map((c) => ({ nome: c.name, papel: c.character || "", foto: c.profile_path || "" })),
     por: tipo === "serie" ? (pt.created_by || []).map((c) => c.name) : (pt.credits?.crew || []).filter((c) => c.job === "Director").map((c) => c.name),
-    temporadas: {}
+    temporadas: {}, ...(tipo === "filme" ? { colecao: pt.belongs_to_collection?.id || null } : {})
   };
+}
+/** Só a coleção de um filme cuja ficha foi guardada antes de o site mostrar sequências. */
+export const colecaoDe = async (id) => (await pedir(`/movie/${id}`, { language: "pt-BR" }))?.belongs_to_collection?.id || null;
+/** Os filmes de uma coleção já lançados, na ordem de lançamento. */
+export async function colecao(id, hoje = new Date().toISOString().slice(0, 10)) {
+  const [pt, en] = await Promise.all(["pt-BR", "en-US"].map((language) => pedir(`/collection/${id}`, { language })));
+  const nomes = new Map((en?.parts || []).map((p) => [p.id, p]));
+  const partes = (pt?.parts || []).filter((p) => p.release_date && p.release_date <= hoje).sort((a, b) => a.release_date.localeCompare(b.release_date))
+    .map((p) => { const e = nomes.get(p.id) || p; return { id: p.id, ano: +p.release_date.slice(0, 4), original: p.original_title || "", en: { titulo: e.title || "", poster: e.poster_path || "" }, pt: { titulo: p.title || "", poster: p.poster_path || "" } }; });
+  const limpo = (n) => (n || "").replace(/\s*[-–:]?\s*[([]?\s*(coleção|collection)\s*[)\]]?\s*$/i, "").replace(/^coleção\s+/i, "");
+  return { em: Date.now(), pt: limpo(pt?.name), en: limpo(en?.name), partes };
 }
 export async function temporada(id, n) {
   const [pt, en] = await Promise.all(["pt-BR", "en-US"].map((language) => pedir(`/tv/${id}/season/${n}`, { language })));

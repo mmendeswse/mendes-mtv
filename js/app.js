@@ -5,6 +5,10 @@ import * as telas from "./telas.js";
 import * as player from "./player.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
+import * as perfis from "./perfis.js";
+import { I, guardarTudo, aoMudar } from "./imagens.js";
+import { C, aoConverter, guardarFerramenta, podeConverter } from "./conversor.js";
+import { Q, tirarQuadros, carregarQuadros, aoTirar } from "./quadros.js";
 const { B } = bib, tela = $("#tela");
 const filtros = {};
 
@@ -32,14 +36,14 @@ function desenhar({ manter = false } = {}) {
   else if (r === "busca") html = busca(p || ""), nome = "Busca";
   else if (r === "titulo") { const it = achar(p); if (it) { html = telas.titulo(it, temporada); nome = it.titulo; } else html = `<div class="pagina"><p class="vazio">Este título não está mais na pasta.</p><a class="botao" href="#/">Ir para o início</a></div>`; }
   else html = telas.inicio();
-  document.title = nome ? nome + " · Mendes MTV" : "Mendes MTV";
+  document.title = nome ? nome + " · MENDES MTV" : "MENDES MTV";
   tela.innerHTML = html; ambiente();
   for (const [k, x] of Object.entries(filas)) { const t = $(`[data-fila="${CSS.escape(k)}"] .trilho`, tela); if (t) t.scrollLeft = x; }
   scrollTo(0, mesma ? y : voltando ? rolagens[chave] || 0 : 0); voltando = false;
 }
 /** A página inteira pega a cor da imagem do título em destaque. */
 function ambiente() {
-  const i = $(".destaque .fundo img, .ficha .fundo img", tela), src = i ? i.src.replace("/w1280/", "/w300/") : "", a = $("#ambiente");
+  const i = $(".destaque .fundo img, .ficha .fundo img", tela), src = i ? i.src : "", a = $("#ambiente");
   if (a.dataset.src === src) return;
   a.dataset.src = src; a.innerHTML = src ? `<img src="${esc(src)}" alt="">` : "";
 }
@@ -92,6 +96,7 @@ document.addEventListener("click", async (e) => {
     case "ajustes": return abrirAjustes();
     case "chave": return abrirAjustes("chave");
     case "pasta": return trocar();
+    case "perfis": return perfis.escolher();
     case "arquivos": return trocar(true);
     case "instalar": convite.prompt(); await convite.userChoice; convite = null; return abrirAjustes();
     case "liberar": if (await liberar()) atualizar(); return;
@@ -161,15 +166,36 @@ async function faixa() {
 let ultimo = 0;
 bib.eventos.addEventListener("mudou", () => { if (rota()[0] !== "assistir") desenhar({ manter: true }); if ($("#ajustes").open) estadoAjustes(); });
 bib.eventos.addEventListener("varrendo", (e) => { const a = $("#andamento"); if (a) a.textContent = `${plural(e.detail, "vídeo encontrado", "vídeos encontrados")} até agora.`; });
-bib.eventos.addEventListener("ficha", () => {
+function redesenharSePuder(ja) {
   // as capas vão aparecendo, sem atrapalhar quem já está mexendo
-  if (Date.now() - ultimo < 2500 || rota()[0] === "assistir" || tela.contains(document.activeElement) || $(".trilho:hover")) return;
-  ultimo = Date.now(); bib.montar(); desenhar({ manter: true });
-});
+  if (rota()[0] === "assistir" || (!ja && (Date.now() - ultimo < 2500 || tela.contains(document.activeElement) || $(".trilho:hover")))) return false;
+  ultimo = Date.now(); desenhar({ manter: true }); return true;
+}
+bib.eventos.addEventListener("ficha", () => { if (Date.now() - ultimo >= 2500) { bib.montar(); redesenharSePuder(); } });
 bib.eventos.addEventListener("parou", (e) => { if (e.detail === "rede") aviso("Sem conexão com o TMDB. As fichas que faltam serão buscadas na próxima visita."); faixa(); });
+function trabalho() {
+  const p = B.buscando, i = $("#trabalho"); i.hidden = !C.atual && !p && !B.varrendo && !(I.baixando && I.tem < I.total) && !(Q.tirando && Q.total);
+  i.textContent = C.atual ? `Convertendo o som: ${Math.floor(C.fracao * 100)}%${C.fila.length ? ` (mais ${C.fila.length} na fila)` : ""}` : p ? `Buscando fichas: ${p.feito} de ${p.total}` : B.varrendo ? "Lendo a pasta…" : I.baixando && I.tem < I.total ? `Guardando imagens: ${I.tem} de ${I.total}` : `Tirando fotos dos vídeos: ${Q.feito} de ${Q.total}`;
+}
+/* Depois das fichas, guarda todas as imagens: da próxima vez o site abre igual, mesmo sem internet. */
+bib.eventos.addEventListener("completo", (e) => { guardarTudo(B.itens).then(() => { if (!I.parou) guardarFerramenta(); }); tirarQuadros(e.detail); });
+aoConverter((fim) => {
+  andou(); player.andamento(); if (!fim) return;
+  const aqui = player.tocandoAgora()?.chave === fim.v.chave;
+  if (fim.pronto) { aviso(`Som convertido: ${fim.v.item.titulo}${fim.v.sub ? " · " + fim.v.sub : ""}.`); if (aqui) desenhar(); }
+  else { if (fim.erro) aviso(fim.erro, 7000); if (aqui) player.somFalhou(); }
+});
+let relogio = 0;
+const andou = () => { relogio ||= setTimeout(() => { relogio = 0; trabalho(); if ($("#ajustes").open) estadoAjustes(); }, 200); };
+aoMudar(andou);
+let novas = false;
+aoTirar((nova) => {
+  andou(); novas ||= nova;
+  if (novas && redesenharSePuder(!Q.tirando)) novas = false;
+});
+addEventListener("online", () => { if (B.itens.length) bib.completar(); });
 bib.eventos.addEventListener("estado", () => {
-  const p = B.buscando, i = $("#trabalho"); i.hidden = !p && !B.varrendo;
-  i.textContent = p ? `Buscando fichas: ${p.feito} de ${p.total}` : "Lendo a pasta…";
+  trabalho();
   if ($("#ajustes").open) estadoAjustes();
   if (B.varrendo && !B.itens.length && rota()[0] !== "assistir") desenhar({ manter: true });
 });
@@ -178,9 +204,10 @@ bib.eventos.addEventListener("estado", () => {
 let convite = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); convite = e; });
 function instalacao() {
+  if (pasta.pc) return "";
   if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "";
   const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o Mendes MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>`;
+  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o MENDES MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>${pasta.temVLC() ? `<section><h3>Programa para Windows</h3><p>É este mesmo site instalado no computador. Ele abre sozinho no VLC o que o navegador não toca: AVI, DVD, ISO, som AC-3 e DTS.</p><div class="acoes"><a class="botao" href="https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe">Baixar o instalador</a></div><p class="ajuda">Para levar perfis, lista e onde parou, baixe o backup aqui e restaure lá. No programa, cole a chave do TMDB uma vez.</p></section>` : ""}`;
 }
 
 /* ---------- ajustes ---------- */
@@ -196,18 +223,24 @@ function abrirAjustes(foco) {
         <li>Copie a “Chave da API” (API Key), um código de 32 letras e números.</li>
         <li>Cole no campo acima e aperte Salvar. As capas começam a aparecer sozinhas.</li></ol></details>
       <p class="ajuda">A chave fica só neste navegador. Em outro computador, cole de novo.</p></section>
-    <section><h3>Idioma</h3><p class="par"><span>Nomes</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p></section>
+    <section><h3>Idioma deste perfil</h3><p class="par"><span>Nomes</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p></section>
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
-      ${pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
+      ${pasta.pc ? `<p class="ajuda">AVI, DVD, ISO e som AC-3 ou DTS abrem sozinhos no <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a>, que precisa estar instalado.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
+    ${!pasta.pc && (podeConverter() || pasta.temVLC()) ? `<section><h3>Vídeos sem som</h3><p>O navegador não toca som AC-3 nem DTS. Ao abrir um vídeo assim, o site cria sozinho uma cópia com som ao lado do original, sem mexer na imagem, e começa a tocar quando ela fica pronta. Na primeira vez, o Chrome pede permissão para gravar na pasta.</p><div class="acoes"><a class="botao" href="programa/converter-som.cmd" download="converter-som.cmd">Baixar o conversor para Windows</a></div><p class="ajuda">O programa faz o mesmo com a pasta inteira de uma vez: baixe, dê dois cliques e escolha a pasta. O Windows pode avisar que o arquivo veio da internet; escolha “Mais informações” e “Executar assim mesmo”. Depois, aperte “Procurar novidades”.</p></section>` : ""}
+    <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Se ele não tiver a imagem, o site tira uma foto do próprio vídeo. Depois disso, capas, fotos, sinopses e o ponto em que cada perfil parou ficam neste aparelho.</p></section>
     ${instalacao()}
-    <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda progresso, vistos, lista, correções e ajustes. A chave do TMDB não vai no arquivo.</p></section>
-    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho, e o site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Mendes MTV ${VERSAO}.</p></section></div>`;
+    <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda todos os perfis, com progresso, lista e idiomas, e as correções. A chave do TMDB não vai no arquivo.</p></section>
+    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho. O site só lê a pasta; ele grava apenas a cópia dos vídeos sem som, com a sua permissão, e nunca altera nem apaga um vídeo seu. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB. Se você procurar um personagem para o avatar, o que digitar vai para o AniList.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. MENDES MTV ${VERSAO}.</p></section></div>`;
   estadoAjustes(); if (!d.open) d.showModal();
   if (foco === "chave") { $("#a-chave").focus(); $("#a-chave").closest("section").scrollIntoView({ block: "center" }); }
 }
 function estadoAjustes() {
   const s = B.itens.filter((i) => i.tipo === "serie").length, sem = B.itens.filter((i) => !i.ficha).length;
+  const falta = I.total - I.tem, ainda = plural(falta, "imagem", "imagens");
+  $("#a-copia").textContent = !B.itens.length ? "Escolha a pasta para começar." : B.buscando ? "As imagens são guardadas depois das fichas." : I.baixando ? `Guardando imagens: ${I.tem} de ${I.total}. Deixe o site aberto até terminar.`
+    : !I.total ? "As capas ainda não foram buscadas." : !falta ? `Tudo guardado: ${plural(I.total, "imagem", "imagens")}. ${Q.tirando && Q.total ? `Tirando fotos dos vídeos sem imagem: ${Q.feito} de ${Q.total}.` : "Pode usar sem internet."}`
+    : I.parou === "espaco" ? `Faltou espaço no aparelho para ${ainda}. Libere espaço e abra o site de novo.` : `Falta guardar ${ainda}. Continua sozinho quando houver internet.`;
   $("#a-pasta").textContent = B.varrendo ? "Lendo a pasta…" : !B.itens.length ? "Nenhuma pasta escolhida." : `“${B.nome}”: ${plural(B.itens.length - s, "filme", "filmes")} e ${plural(s, "série", "séries")}, ${plural(B.arquivos.length, "vídeo", "vídeos")}.${B.buscando ? ` Buscando fichas: ${B.buscando.feito} de ${B.buscando.total}.` : ajustes.chave && sem ? ` ${plural(sem, "título", "títulos")} sem ficha.` : ""}`;
 }
 $("#ajustes").addEventListener("submit", async (e) => {
@@ -228,11 +261,11 @@ $("#ajustes").addEventListener("click", (e) => {
   if (e.target.id === "a-exportar") baixar(`mendes-mtv-backup-${new Date().toLocaleDateString("sv")}.json`, exportar(), "application/json");
   if (e.target.id === "a-importar") {
     const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json";
-    i.onchange = async () => { try { importar(await i.files[0].text()); bib.montar(); bib.completar(); desenhar({ manter: true }); abrirAjustes(); aviso("Backup restaurado."); } catch (x) { console.warn(x); aviso("Esse arquivo não é um backup do Mendes MTV."); } };
+    i.onchange = async () => { try { importar(await i.files[0].text()); perfis.botao(); bib.montar(); bib.completar(); desenhar({ manter: true }); abrirAjustes(); aviso("Backup restaurado."); } catch (x) { console.warn(x); aviso("Esse arquivo não é um backup do MENDES MTV."); } };
     i.click();
   }
 });
-$$("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-fechar]")) d.close(); }));
+$$("dialog:not(#quem)").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-fechar]")) d.close(); }));
 
 /* ---------- corrigir título ---------- */
 function corrigir(it) {
@@ -242,21 +275,32 @@ function corrigir(it) {
   const l = $(".achados", d), procurar = async () => {
     l.textContent = "Procurando…";
     try {
-      const r = await tmdb.buscar(it.tipo, $("input", d).value.trim());
-      l.innerHTML = r.length ? r.slice(0, 12).map((x) => `<button data-certo="${+x.id}">${x.poster ? `<img src="${esc(tmdb.imagem(x.poster, "w92"))}" alt="">` : "<i></i>"}<span><b>${esc(x.original)}</b><small>${esc([x.ano, x.titulo !== x.original && x.titulo].filter(Boolean).join(" · "))}</small></span></button>`).join("") : "Nada encontrado. Tente o nome original ou só parte dele.";
+      const t = $("input", d).value.trim(), listas = await Promise.all((it.tipo === "serie" ? ["serie", "filme"] : ["filme", "serie"]).map((x) => tmdb.buscar(x, t)));
+      const r = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => listas.map((x) => x[i]).filter(Boolean));     // filmes e séries intercalados
+      l.innerHTML = r.length ? r.map((x) => `<button data-certo="${+x.id}" data-tipo="${x.tipo}">${x.poster ? `<img src="${esc(tmdb.imagem(x.poster, "w92"))}" alt="">` : "<i></i>"}<span><b>${esc(x.original)}</b><small>${esc([x.tipo === "serie" ? "Série" : "Filme", x.ano, x.titulo !== x.original && x.titulo].filter(Boolean).join(" · "))}</small></span></button>`).join("") : "Nada encontrado. Tente o nome original ou só parte dele.";
     } catch (e) { l.textContent = e.message + "."; }
   };
   $("form", d).onsubmit = (e) => { e.preventDefault(); procurar(); };
   l.onclick = async (e) => {
     const b = e.target.closest("[data-certo]"); if (!b) return;
     l.textContent = "Trocando a ficha…";
-    try { const novo = await bib.corrigir(it, +b.dataset.certo); d.close(); location.replace("#/titulo/" + encodeURIComponent(novo.id)); aviso("Ficha trocada."); } catch (x) { l.textContent = (x.tipo ? x.message : "Não consegui trocar") + "."; }
+    try { const novo = await bib.corrigir(it, b.dataset.tipo, +b.dataset.certo); d.close(); location.replace("#/titulo/" + encodeURIComponent(novo.id)); aviso("Ficha trocada."); } catch (x) { l.textContent = (x.tipo ? x.message : "Não consegui trocar") + "."; }
   };
   d.showModal(); procurar();
 }
 
 /* ---------- começo ---------- */
-try { await bib.carregar(); } catch (e) { console.warn(e); aviso("O navegador não deixou guardar dados. Saia da janela anônima para usar o Mendes MTV."); }
+try { await bib.carregar(); await carregarQuadros(); } catch (e) { console.warn(e); aviso("O navegador não deixou guardar dados. Saia da janela anônima para usar o MENDES MTV."); }
+perfis.iniciar((mudou) => {
+  if (!mudou) return;
+  for (const k of Object.keys(filtros)) delete filtros[k];
+  temporada = null; bib.montar(); telas.escolherDestaques();
+  if (rota()[0] && rota()[0] !== "assistir") location.hash = "#/"; else desenhar();
+  if ($("#ajustes").open) abrirAjustes();
+});
+if ($("#quem").open && rota()[0] === "assistir") history.replaceState(null, "", "#/");   // não toca nada antes de saber quem é
 desenhar(); await faixa();
 if (B.pasta && (await bib.acesso(false).catch(() => "")) === "granted") atualizar(); else if (B.itens.length) bib.completar();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (B.itens.length) navigator.storage?.persist?.();     // pede ao navegador para não apagar o que foi guardado
+navigator.serviceWorker?.addEventListener("controllerchange", () => { if (rota()[0] !== "assistir") desenhar({ manter: true }); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then((r) => r.active.postMessage("conferir")).catch(() => {});

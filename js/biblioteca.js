@@ -2,7 +2,7 @@
 import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
-import { interpretar, legendasDoVideo, normalizar } from "./nomes.js";
+import { interpretar, legendasDoVideo, normalizar, semExtensao, trocarPorCopias, ehCopia, nomeDoDVD } from "./nomes.js";
 import { ajustes, progresso, lista, correcoes } from "./banco.js";
 
 export const eventos = new EventTarget();
@@ -20,8 +20,9 @@ let infos = [];
 function interpretarTudo() {
   const irmaos = {};
   const dir = (c) => c.slice(0, c.lastIndexOf("/") + 1);
-  for (const a of B.arquivos) irmaos[dir(a.caminho)] = (irmaos[dir(a.caminho)] || 0) + 1;
-  infos = B.arquivos.map((a) => { const n = irmaos[dir(a.caminho)]; return { ...a, irmaos: n, ...interpretar(a.caminho, { raiz: B.nome, irmaos: n }) }; });
+  const todos = trocarPorCopias(B.arquivos);
+  for (const a of todos) irmaos[dir(a.caminho)] = (irmaos[dir(a.caminho)] || 0) + 1;
+  infos = todos.map((a) => { const n = irmaos[dir(a.caminho)]; return { ...a, irmaos: n, ...interpretar(nomeDoDVD(a.original, B.nome), { raiz: B.nome, irmaos: n }) }; });
 }
 
 const VAZIA = { titulo: "", sinopse: "", poster: "", slogan: "", logo: "" };
@@ -30,9 +31,11 @@ const ordem = (a, b) => a.titulo.localeCompare(b.titulo, "pt-BR", { numeric: tru
 export function montar() {
   const grupos = new Map();
   for (const f of infos) {
-    const ficha = B.fichas.get(f.grupo), id = ficha?.id ? `${f.tipo}-${ficha.id}` : f.grupo;
+    const ficha = B.fichas.get(f.grupo), id = ficha?.id ? `${ficha.tipo || f.tipo}-${ficha.id}` : f.grupo;
     let it = grupos.get(id);
-    if (!it) grupos.set(id, it = { id, tipo: f.tipo, ficha: ficha?.id ? ficha : null, info: f, chaves: new Set(), arquivos: [], adicionado: 0 });
+    if (!it) grupos.set(id, it = { id, tipo: ficha?.id && ficha.tipo === "serie" ? "serie" : f.tipo, ficha: ficha?.id ? ficha : null, info: f, chaves: new Set(), arquivos: [], adicionado: 0 });
+    else if (it.ficha && !it.chaves.has(f.grupo)) it.ficha = { ...it.ficha, temporadas: { ...ficha.temporadas, ...it.ficha.temporadas } };   // temporadas em pastas de nomes diferentes
+    if (f.tipo === "serie") it.tipo = "serie";
     it.chaves.add(f.grupo); it.arquivos.push(f); it.adicionado = Math.max(it.adicionado, f.data || 0);
   }
   B.itens = [...grupos.values()].map(vestir).sort(ordem);
@@ -48,8 +51,16 @@ function vestir(it) {
   it.sinopse = s.sinopse || s2.sinopse; it.sinopseReserva = !s.sinopse && !!s2.sinopse; it.slogan = s.slogan;
   it.poster = t.poster || o.poster; it.logo = T === "original" ? "" : t.logo; it.fundo = f?.fundo || "";
   it.ano = f?.ano || it.info.ano; it.nota = f?.nota || 0; it.minutos = f?.minutos || 0; it.generos = f?.generos || []; it.classificacao = f?.classificacao || "";
+  it.colecao = it.tipo === "filme" ? sequencia(f) : null;
   if (it.tipo === "serie") montarEpisodios(it); else montarFilme(it);
   return it;
+}
+/** Em que parte da sequência este filme está: { nome, parte, partes }. Coleção de um filme só não conta. */
+function sequencia(f) {
+  const c = f?.colecao && B.fichas.get("colecao:" + f.colecao), i = c ? c.partes.findIndex((p) => p.id === f.id) : -1;
+  if (i < 0 || c.partes.length < 2) return null;
+  const T = ajustes.titulos, o = T === "pt" ? "en" : "pt", l = T === "pt" ? "pt" : "en";
+  return { nome: c[l] || c[o], parte: i + 1, partes: c.partes.map((p) => ({ id: p.id, ano: p.ano, titulo: (T === "original" && p.original) || p[l].titulo || p[o].titulo, poster: p[l].poster || p[o].poster })) };
 }
 function montarFilme(it) {
   // cada arquivo é uma versão; partes (CD1, CD2) formam uma sequência
@@ -58,9 +69,13 @@ function montarFilme(it) {
 }
 function montarEpisodios(it) {
   const mapa = new Map(), T = ajustes.titulos === "pt" ? "pt" : "en", S = ajustes.sinopses;
-  for (const a of it.arquivos) {
-    const e = a.episodios[0] ?? null, nome = a.caminho.split("/").pop();
+  for (let a of it.arquivos) {
+    // arquivo com nome de filme que o TMDB diz ser seriado: entra na temporada 1, com o próprio nome
+    if (a.tipo === "filme") a = { ...a, temporada: 1, episodios: [], nomeEpisodio: semExtensao(a.original.split("/").pop()) };
+    const e = a.episodios[0] ?? null, nome = a.original.split("/").pop();
     const k = `${a.temporada}x${e ?? nome}`;
+    const antiga = a.grupo + (a.parte ? "|p" + a.parte : "");     // onde parou, de quando ainda contava como filme
+    if (a.tipo === "filme" && it.arquivos.length === 1 && progresso[antiga]) progresso[`${a.grupo}|${k}`] ||= progresso[antiga];
     if (mapa.has(k)) { mapa.get(k).versoes.push(a); continue; }
     const d = e !== null ? it.ficha?.temporadas?.[a.temporada]?.[e] : null, outra = (l) => (l === "pt" ? "en" : "pt");
     const generico = (x) => !x || /^(epis[oó]dio|episode) \d+$/i.test(x);
@@ -96,59 +111,99 @@ export async function atualizar({ nova = false } = {}) {
     // HD desconectado ou pasta esvaziada: não apaga a biblioteca que já estava montada
     if (!r.videos.length && (nova || B.arquivos.length)) throw new Error(nova ? "semvideos" : "vazia");
     const datas = new Map(nova ? [] : B.arquivos.map((a) => [a.caminho, a.data])), novos = r.videos.filter((c) => !datas.has(c));
+    const vazias = new Set();                        // cópia de som que ficou pela metade: não conta
     let i = 0;
-    await Promise.all(Array.from({ length: 8 }, async () => { while (i < novos.length) { const c = novos[i++]; try { datas.set(c, (await pasta.abrir(B.pasta, c)).lastModified); } catch { datas.set(c, 0); } } }));
-    B.arquivos = r.videos.map((caminho) => ({ caminho, data: datas.get(caminho) || 0 })); B.legendas = r.legendas;
+    await Promise.all(Array.from({ length: 8 }, async () => { while (i < novos.length) { const c = novos[i++]; try { const f = await pasta.abrir(B.pasta, c); if (ehCopia(c) && !f.size) vazias.add(c); else datas.set(c, f.lastModified); } catch { datas.set(c, 0); } } }));
+    B.arquivos = r.videos.filter((c) => !vazias.has(c)).map((caminho) => ({ caminho, data: datas.get(caminho) || 0 })); B.legendas = r.legendas;
     interpretarTudo(); montar();
     await banco.gravar("indice", { nome: B.nome, arquivos: B.arquivos, legendas: B.legendas });
-    return { total: r.videos.length, novos: novos.length, erros: r.erros };
+    return { total: r.videos.length, novos: novos.length - vazias.size, erros: r.erros };
   } finally { B.varrendo = false; avisar("estado"); avisar("mudou"); if (B.itens.length) completar(); }
 }
 
 /* ---------- fichas do TMDB ---------- */
-const DIA = 864e5;
-let repetir = false;
-export async function completar({ tudo = false } = {}) {
-  if (!ajustes.chave) return;
-  if (B.buscando) { repetir = true; return; }       // a pasta mudou no meio: confere de novo no fim
-  repetir = false;
-  const grupos = new Map();
-  for (const f of infos) { let g = grupos.get(f.grupo); if (!g) grupos.set(f.grupo, g = { info: f, temporadas: new Set() }); if (f.tipo === "serie" && f.episodios.length) g.temporadas.add(f.temporada); }
-  const fila = [];
-  for (const [k, g] of grupos) {
-    const f = B.fichas.get(k), certo = correcoes[k] || g.info.tmdb;
-    if (!f || (certo && f.id !== certo) || (!f.id && (tudo || Date.now() - f.em > 7 * DIA)) || (tudo && Date.now() - f.em > DIA) || (f.id && [...g.temporadas].some((t) => !f.temporadas[t]))) fila.push([k, g, tudo]);
-  }
-  if (!fila.length) return;
-  B.buscando = { feito: 0, total: fila.length }; B.parou = ""; avisar("estado");
-  let i = 0;
-  await Promise.all(Array.from({ length: 5 }, async () => {
-    while (i < fila.length && !B.parou) {
-      const [k, g, renovar] = fila[i++];
-      try { await buscarFicha(k, g, renovar); avisar("ficha", k); }
-      catch (e) { if (e.tipo) B.parou = e.tipo; else console.warn(k, e); }
-      B.buscando.feito++; avisar("estado");
-    }
-  }));
-  B.buscando = null; montar(); avisar("estado"); avisar("mudou");
-  if (B.parou) avisar("parou", B.parou); else if (repetir) completar();
+const DIA = 864e5, BUSCA = 2;                        // BUSCA muda quando a procura melhora: o que não foi achado é procurado de novo
+let repetir = null;
+/** O título certo, quando a pessoa corrigiu ou o nome do arquivo tem {tmdb-603}. */
+function certoDe(k, info) {
+  const c = correcoes[k] || info.tmdb; if (!c) return null;
+  const [, tipo, id] = /^(?:(filme|serie):)?(\d+)$/.exec(c) || [];
+  return id ? { id: +id, tipo: tipo || info.tipo } : null;
 }
-async function buscarFicha(k, g, renovar) {
-  const certo = correcoes[k] || g.info.tmdb; let f = B.fichas.get(k);
-  if (!f?.id || renovar || (certo && f.id !== certo)) {
-    const id = certo || (renovar && f?.id) || (await tmdb.identificar(g.info.tipo, g.info));
-    f = (id && (await tmdb.ficha(g.info.tipo, id))) || { id: null, em: Date.now() };
+const outra = (f, certo, info) => !!certo && (f.id !== certo.id || (f.tipo || info.tipo) !== certo.tipo);
+function juntarGrupos() {
+  const grupos = new Map();
+  for (const f of infos) {
+    let g = grupos.get(f.grupo); if (!g) grupos.set(f.grupo, g = { info: f, temporadas: new Map() });
+    if (f.tipo === "serie" && f.episodios.length) g.temporadas.set(f.temporada, [...(g.temporadas.get(f.temporada) || []), f.episodios[0]]);
   }
-  if (f.id) for (const t of g.temporadas) if (!f.temporadas[t]) f.temporadas[t] = await tmdb.temporada(f.id, t);
+  return grupos;
+}
+/** Temporadas que faltam na ficha, ou que ganharam no HD um episódio que a ficha ainda não tem. */
+function faltaTemporada(f, g, tudo) {
+  if (!f.id || f.tipo === "filme") return [];
+  return [...g.temporadas].filter(([t, eps]) => !f.temporadas?.[t] || (eps.some((e) => !f.temporadas[t][e]) && (tudo || Date.now() - (f.conferida?.[t] || f.em) > 7 * DIA))).map(([t]) => t);
+}
+/** Filme com a sequência ainda não buscada, ou que não aparece na coleção guardada (procura de novo depois de uma semana). */
+function faltaColecao(f, info, tudo) {
+  if (!f.id || (f.tipo || info.tipo) !== "filme" || f.colecao === null) return false;
+  if (f.colecao === undefined) return true;
+  const c = B.fichas.get("colecao:" + f.colecao);
+  return !c || ((tudo || !c.partes.some((p) => p.id === f.id)) && Date.now() - c.em > (tudo ? DIA : 7 * DIA));
+}
+const colecoes = new Map();                          // dois filmes da mesma coleção não a pedem duas vezes
+function pegarColecao(id) {
+  if (!colecoes.has(id)) colecoes.set(id, tmdb.colecao(id).then(async (c) => { B.fichas.set("colecao:" + id, c); await banco.gravarFicha("colecao:" + id, c); }).finally(() => colecoes.delete(id)));
+  return colecoes.get(id);
+}
+/** Vai ao TMDB só pelo que ainda não tem informação; o que já foi achado fica guardado e não é pedido de novo. */
+export async function completar({ tudo = false } = {}) {
+  if (B.buscando) { repetir = { tudo: tudo || !!repetir?.tudo }; return; }       // a pasta mudou no meio: confere de novo no fim
+  repetir = null;
+  const fila = [];
+  if (ajustes.chave && navigator.onLine !== false) for (const [k, g] of juntarGrupos()) {
+    const f = B.fichas.get(k);
+    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length || faltaColecao(f, g.info, tudo)) fila.push([k, g]);
+  }
+  if (fila.length) {
+    B.buscando = { feito: 0, total: fila.length }; B.parou = ""; avisar("estado");
+    let i = 0;
+    await Promise.all(Array.from({ length: 5 }, async () => {
+      while (i < fila.length && !B.parou) {
+        const [k, g] = fila[i++];
+        try { await buscarFicha(k, g, { tudo }); avisar("ficha", k); }
+        catch (e) { if (e.tipo) B.parou = e.tipo; else console.warn(k, e); }
+        B.buscando.feito++; avisar("estado");
+      }
+    }));
+    B.buscando = null; montar(); avisar("estado"); avisar("mudou");
+    if (B.parou) avisar("parou", B.parou); else if (repetir) return completar(repetir);
+  }
+  avisar("completo", { tudo });
+}
+async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
+  const certo = certoDe(k, g.info); let f = B.fichas.get(k);
+  if (!f?.id || renovar || outra(f, certo, g.info)) {
+    const alvo = certo || (await tmdb.identificar(g.info.tipo, g.info));
+    f = (alvo && (await tmdb.ficha(alvo.tipo, alvo.id))) || { id: null, em: Date.now(), busca: BUSCA };
+  }
+  for (const t of faltaTemporada(f, g, tudo)) {
+    const eps = await tmdb.temporada(f.id, t);
+    f = { ...f, temporadas: { ...f.temporadas, [t]: { ...f.temporadas?.[t], ...eps } }, conferida: { ...f.conferida, [t]: Date.now() } };
+  }
+  if (faltaColecao(f, g.info, tudo)) {
+    if (f.colecao === undefined) f = { ...f, colecao: await tmdb.colecaoDe(f.id) };
+    if (faltaColecao(f, g.info, tudo)) await pegarColecao(f.colecao);
+  }
   B.fichas.set(k, f); await banco.gravarFicha(k, f);
 }
-export async function corrigir(it, id) {
-  for (const k of it.chaves) correcoes[k] = id;
+export async function corrigir(it, tipo, id) {
+  const ks = [...it.chaves], grupos = juntarGrupos();
+  for (const k of ks) correcoes[k] = `${tipo}:${id}`;
   banco.salvarCorrecoes();
-  const g = [...it.chaves];
-  for (const k of g) { const fs = infos.filter((f) => f.grupo === k); await buscarFicha(k, { info: fs[0], temporadas: new Set(fs.filter((f) => f.tipo === "serie" && f.episodios.length).map((f) => f.temporada)) }); }
-  montar(); avisar("mudou");
-  return B.itens.find((i) => i.chaves.has(g[0]));
+  for (const k of ks) await buscarFicha(k, grupos.get(k), { renovar: true });
+  montar(); avisar("mudou"); avisar("completo", {});
+  return B.itens.find((i) => i.chaves.has(ks[0]));
 }
 
 /* ---------- progresso e lista ---------- */
@@ -188,7 +243,7 @@ export function continuar() {
   }
   return r.sort((a, b) => b.q - a.q);
 }
-export const legendas = (v) => legendasDoVideo(v.arquivo.caminho, B.legendas, v.arquivo.irmaos);
+export const legendas = (v) => legendasDoVideo(v.arquivo.original, B.legendas, v.arquivo.irmaos);
 export const arquivo = (caminho) => pasta.abrir(B.pasta, caminho);
 export const acesso = async (pedir) => (B.pasta ? pasta.permissao(B.pasta, pedir) : "denied");
 export const generos = (itens) => { const c = {}; for (const i of itens) for (const g of i.generos) c[g] = (c[g] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1]); };

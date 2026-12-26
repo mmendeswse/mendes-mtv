@@ -1,8 +1,8 @@
-# Mendes MTV
+# MENDES MTV
 
 **Acesse:** https://mmendeswse.github.io/mendes-mtv/
 
-![Tela inicial do Mendes MTV](imagens/01-inicio.png)
+![Tela inicial do MENDES MTV](imagens/01-inicio.png)
 
 Seus filmes e séries do HD, com cara de streaming. Você escolhe a pasta no navegador, o site monta a
 coleção com capas, sinopses e episódios, e toca os vídeos direto do computador. É feito com HTML, CSS
@@ -23,6 +23,18 @@ Instalado, ele tem ícone próprio e abre sem internet. O iPad não enxerga o `D
 precisam aparecer no aplicativo Arquivos (HD ligado ao iPad, pasta de rede ou vídeos copiados), de preferência
 em MP4, porque o Safari não toca MKV nem AVI.
 
+### Programa para Windows
+
+É o mesmo site numa janela própria, que lê o HD direto e abre no VLC o que o navegador não toca (AVI, DVD, ISO, som AC-3 e
+DTS). O ponto em que você para no VLC também fica guardado.
+
+1. Instale o [VLC](https://www.videolan.org/vlc/), se ainda não tiver.
+2. Baixe o [instalador](https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe) e dê
+   dois cliques. Ele instala, cria o atalho e abre. Se o Windows avisar que não conhece o programa, escolha **Mais
+   informações** e **Executar assim mesmo**.
+3. Escolha a pasta e cole a chave do TMDB uma vez. Para trazer perfis, lista e progresso do site, baixe o backup lá e
+   restaure no programa, na engrenagem.
+
 ### Onde colocar a chave do TMDB
 
 A chave é um código grátis que traz as capas, as sinopses e os episódios.
@@ -30,11 +42,32 @@ A chave é um código grátis que traz as capas, as sinopses e os episódios.
 1. Entre no [TMDB](https://www.themoviedb.org/login) ou [crie uma conta](https://www.themoviedb.org/signup).
 2. Abra a [página da API](https://www.themoviedb.org/settings/api) e copie a “Chave da API” (API Key). Se ainda não
    tiver, peça uma para uso pessoal.
-3. No Mendes MTV, abra a **engrenagem**, no alto à direita, cole em **Chave do TMDB** e aperte **Salvar**.
+3. No MENDES MTV, abra a **engrenagem**, no alto à direita, cole em **Chave do TMDB** e aperte **Salvar**.
 
 ![Onde colar a chave do TMDB](imagens/02-chave.png)
 
 O “Token de leitura da API” também funciona. Não coloque a chave em nenhum arquivo deste repositório: ele é público.
+
+### Perfis
+
+Toque no círculo no alto à direita para criar um perfil para cada pessoa, com nome e foto, personagem ou emoji. Cada
+perfil tem a sua lista, o “Continuar assistindo”, os vistos e os idiomas. A pasta, a chave e as fichas são de todos.
+Com mais de um perfil, o site pergunta “Quem vai assistir?” ao abrir. Os perfis ficam neste aparelho e vão no backup;
+eles separam as listas, mas não têm senha.
+
+### Sequências
+
+Filme que faz parte de uma sequência ganha um selo na capa, como **Parte 2 de 3**. Na página dele, **Ordem para assistir** mostra a
+coleção toda na ordem de lançamento, com o que já foi visto e o que não está no HD.
+
+### Sem internet
+
+O TMDB só é procurado quando um título ainda não tem informação. Depois das fichas, o site baixa todas as capas,
+fotos e logotipos e guarda no aparelho; o andamento aparece no alto da tela. Quando a engrenagem mostrar **Tudo
+guardado**, em *Usar sem internet*, ele abre e funciona igual sem conexão, inclusive o ponto em que cada perfil parou.
+Quando o TMDB não tem a imagem de um episódio ou de um filme, o site abre o vídeo do HD, tira uma foto de um trecho e
+guarda. Nos formatos que o navegador não toca, usa o fundo ou a capa do título.
+Limpar os dados do navegador apaga essas cópias, e o site as baixa de novo quando houver internet.
 
 ### Outras visitas no computador
 
@@ -52,7 +85,8 @@ nome dos títulos, não o endereço no disco. Para outro computador, baixe o bac
 | Séries | `Dark/Temporada 1/S01E02.mkv`, `Friends 1x05.avi`, `Série/Season 2/03 - Nome.mkv` |
 | Legendas | `Filme.pt-BR.srt` ao lado do vídeo ou na pasta `Subs` (.srt, .vtt, .ass) |
 
-Quando a ficha vier errada, abra o título e use **Corrigir título**. Um `{tmdb-603}` no nome também resolve.
+Se o nome não existir entre os filmes, o site procura entre as séries, e vice-versa. Quando a ficha vier errada, abra o
+título e use **Corrigir título**. Um `{tmdb-603}` no nome também resolve.
 
 ## Formatos
 
@@ -61,12 +95,28 @@ e DTS fica mudo, e H.265 depende da placa de vídeo. Nesses casos o site avisa e
 [VLC](https://www.videolan.org/vlc/) abre do ponto em que você parou; em séries, com os episódios seguintes.
 Legendas e áudios embutidos no MKV só podem ser trocados no VLC.
 
+## Vídeos sem som
+
+O navegador não toca som AC-3 nem DTS. Há dois jeitos de resolver no computador; os dois criam uma cópia
+`Nome [AAC].mkv` (ou `.mp4`) ao lado do original, com a mesma imagem e o som em AAC estéreo. O site passa a usar a cópia, e
+o original continua no HD. Cada cópia ocupa quase o mesmo espaço do original.
+
+- **Um vídeo por vez, no site:** é só abrir o vídeo. O site converte sozinho e começa a tocar quando a cópia fica pronta.
+  Na primeira vez, o Chrome pede permissão para gravar na pasta; com **Permitir em todas as visitas**, não pergunta mais.
+  Deixe a aba aberta até terminar.
+- **A pasta inteira, no Windows:** baixe o [`converter-som.cmd`](https://mmendeswse.github.io/mendes-mtv/programa/converter-som.cmd),
+  dê dois cliques e escolha a pasta. Na primeira vez ele baixa o FFmpeg. Se fechar no meio, abra de novo: ele continua de
+  onde parou. No fim, aperte **Procurar novidades** nos ajustes do site.
+
+No iPad, converta antes no computador.
+
 ## Privacidade
 
-- Os vídeos nunca saem do aparelho, e o site só pede permissão de leitura.
+- Os vídeos nunca saem do aparelho. O site só lê a pasta; pede para gravar apenas para criar a cópia com som, e nunca altera um vídeo seu.
 - Para achar capas e sinopses, o **nome e o ano** de cada título vão para a busca do TMDB. Sem chave, nada é enviado.
 - A chave, o progresso e a lista ficam no navegador. A chave não entra no backup nem neste repositório.
-- A regra de segurança no `index.html` impede a página de falar com qualquer endereço que não seja o TMDB.
+- Os personagens do avatar vêm do AniList. O que você digitar na busca de personagens vai para lá.
+- A regra de segurança no `index.html` impede a página de falar com qualquer outro endereço além do TMDB e do AniList.
 
 ## Publicar
 
@@ -81,12 +131,19 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/tmdb.js` | Busca e fichas, sempre em inglês e português |
 | `js/biblioteca.js` | Junta arquivos, fichas e progresso |
 | `js/telas.js`, `js/player.js`, `js/legendas.js` | Telas, player e legendas |
+| `js/perfis.js` | Perfis e editor de avatar (`dados/personagens.json` é a galeria, a mesma do app de finanças) |
 | `js/banco.js` | O que fica guardado no navegador, e o backup |
-| `sw.js` | Abre sem internet e guarda as capas já vistas |
+| `js/imagens.js`, `js/guarda.js` | Baixam e guardam as imagens e as cópias do site |
+| `js/quadros.js` | Tira a foto dos vídeos que não têm imagem no TMDB |
+| `js/conversor.js`, `conversor/` | Converte o som no navegador, com o FFmpeg (licença em `conversor/LEIA.md`) |
+| `programa/converter-som.cmd` | O mesmo para a pasta inteira, no Windows |
+| `sw.js` | Entrega as cópias guardadas e abre o site sem internet |
 
 Testes: `node --test testes/*.test.mjs`. Ao criar um arquivo novo, inclua na lista do `sw.js`.
 
-**Próximo passo:** versão de computador com instalador. Ela reaproveita tudo e troca só `js/pasta.js`.
+**Programa:** `computador/` é a janela (Electron) em volta destes mesmos arquivos; `npm install` e `npm run abrir` nessa
+pasta abrem uma cópia de teste. Para lançar uma versão, aumente o número em `computador/package.json`: ao entrar na `main`,
+o GitHub monta o instalador e publica em Releases.
 
 Fichas e imagens do [TMDB](https://www.themoviedb.org). Este produto usa a API do TMDB, mas não é endossado
 nem certificado pelo TMDB. Letra Gabarito, licença OFL.
