@@ -86,6 +86,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: node tablet/testar.mjs tablet/app/build/outputs/apk/debug/app-debug.apk
+      - name: Miniatura das telas
+        if: always()
+        run: |
+          ls tablet/telas && ffmpeg -v error -framerate 1 -pattern_type glob -i 'tablet/telas/*.png' -vf "scale=560:-1,tile=4x7:padding=6" -frames:v 1 -q:v 7 m.jpg && echo INICIO && base64 -w 200 m.jpg && echo FINAL
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: telas-do-tablet, path: tablet/telas, if-no-files-found: ignore }

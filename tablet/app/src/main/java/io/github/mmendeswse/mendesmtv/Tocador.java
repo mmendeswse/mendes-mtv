@@ -151,7 +151,7 @@ final class Tocador {
     /** Quantas imagens e quantos trechos de som o VLC já mostrou: diz se o vídeo está mudo ou sem imagem. */
     JSONObject numeros() throws JSONException {
         IMedia m = mp == null ? null : mp.getMedia(); if (m == null) return null;
-        try { IMedia.Stats s = m.getStats(); return s == null ? null : new JSONObject().put("imagens", s.displayedPictures).put("sons", s.playedAbuffers).put("audio", mp.getAudioTrack()).put("legenda", mp.getSpuTrack()); } finally { m.release(); }
+        try { IMedia.Stats s = m.getStats(); return s == null ? null : new JSONObject().put("imagens", s.displayedPictures).put("perdidas", s.lostPictures).put("lidas", s.decodedVideo).put("sons", s.playedAbuffers).put("audio", mp.getAudioTrack()).put("legenda", mp.getSpuTrack()); } finally { m.release(); }
     }
     void parar() {
         vez = 0; final MediaPlayer x = mp; final ParcelFileDescriptor p = aberto; mp = null; aberto = null;
