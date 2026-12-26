@@ -3,6 +3,7 @@ import { ajustes, salvarAjustes, exportar, importar } from "./banco.js";
 import * as bib from "./biblioteca.js";
 import * as telas from "./telas.js";
 import * as player from "./player.js";
+import * as previa from "./previa.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as perfis from "./perfis.js";
@@ -21,9 +22,9 @@ let telaAtual = "", temporada = null, rolagens = {}, posDestaque = 0;
 function desenhar({ manter = false } = {}) {
   const [r, p, q] = rota(), chave = location.hash;
   if (r === "assistir") return assistir(p, q);
-  player.fechar(); player.sairDaTelaCheia();
+  player.fechar(); player.sairDaTelaCheia(); if (!manter) previa.fechar();
   const mesma = manter || telaAtual === chave, y = scrollY, filas = mesma ? Object.fromEntries($$("[data-fila]", tela).map((f) => [f.dataset.fila, $(".trilho", f).scrollLeft])) : {};
-  if (!mesma) { rolagens[telaAtual] = rolagemAntes; temporada = null; }
+  if (!mesma) { telas.editar(); rolagens[telaAtual] = rolagemAntes; temporada = null; }
   telaAtual = chave;
   $$("#menu a").forEach((a) => { if (a.getAttribute("href") === (r ? "#/" + r : "#/")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (r !== "busca" && document.activeElement !== $("#busca")) $("#busca").value = "";
@@ -59,6 +60,7 @@ const achar = (id) => B.porId.get(id) || B.itens.find((i) => i.chaves.has(id));
 const video = (chave) => { for (const i of B.itens) { const v = i.videos.find((x) => x.chave === chave); if (v) return v; } };
 
 async function assistir(id, chave) {
+  previa.fechar();
   const v = video(chave);
   if (!v) { location.replace("#/"); return; }
   telaAtual = "";
@@ -75,6 +77,10 @@ async function liberar() {
   } catch { aviso("Clique em “Liberar a pasta” para o Chrome pedir a permissão."); }
   faixa(); return false;
 }
+
+/* ---------- prévia ---------- */
+previa.iniciar((d) => { const it = achar(d.id); return it && { it, v: (d.chave && it.videos.find((x) => x.chave === d.chave)) || bib.retomar(it) }; });
+previa.quandoFechar(() => { if (["", "lista"].includes(rota()[0])) desenhar({ manter: true }); });
 
 /* ---------- busca ---------- */
 function busca(texto) {
@@ -102,8 +108,10 @@ document.addEventListener("click", async (e) => {
     case "liberar": if (await liberar()) atualizar(); return;
     case "atualizar": if (await liberar()) atualizar(true); return;
     case "rolar": { const t = $(".trilho", b.parentNode); return t.scrollBy({ left: d.n * t.clientWidth * 0.85, behavior: "smooth" }); }
+    case "editar": telas.editar(d.filaDe); desenhar({ manter: true }); return $(`[data-fila="${d.filaDe}"] .editar`)?.focus();
+    case "tirar": if (d.filaDe === "lista") bib.alternarLista(it); else { bib.tirarDoContinuar(it); aviso("Tirado da fileira. O ponto em que você parou continua guardado."); } return desenhar({ manter: true });
     case "destaque": return mudarDestaque(+d.n);
-    case "lista": bib.alternarLista(it); b.outerHTML = telas.botaoLista(it); return;
+    case "lista": bib.alternarLista(it); { const r = b.classList.contains("bola"); b.outerHTML = telas.botaoLista(it, r); if (r) previa.marcar(); return; }
     case "visto": { const vs = d.t === undefined ? it.videos : it.videos.filter((x) => x.temporada === +d.t); bib.marcar(vs, b.getAttribute("aria-pressed") !== "true"); if (d.t !== undefined) temporada = +d.t; return desenhar({ manter: true }); }
     case "visto-ep": temporada = v.temporada; bib.marcar([v], !bib.visto(v)); return desenhar({ manter: true });
     case "vlc": return player.abrirNoVLC(v);
@@ -170,7 +178,7 @@ bib.eventos.addEventListener("mudou", () => { if (rota()[0] !== "assistir") dese
 bib.eventos.addEventListener("varrendo", (e) => { const a = $("#andamento"); if (a) a.textContent = `${plural(e.detail, "vídeo encontrado", "vídeos encontrados")} até agora.`; });
 function redesenharSePuder(ja) {
   // as capas vão aparecendo, sem atrapalhar quem já está mexendo
-  if (rota()[0] === "assistir" || (!ja && (Date.now() - ultimo < 2500 || tela.contains(document.activeElement) || $(".trilho:hover")))) return false;
+  if (rota()[0] === "assistir" || previa.aberta() || (!ja && (Date.now() - ultimo < 2500 || tela.contains(document.activeElement) || $(".trilho:hover")))) return false;
   ultimo = Date.now(); desenhar({ manter: true }); return true;
 }
 bib.eventos.addEventListener("ficha", () => { if (Date.now() - ultimo >= 2500) { bib.montar(); redesenharSePuder(); } });
@@ -203,7 +211,7 @@ function instalacao() {
   if (pasta.pc) return "";
   if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "";
   const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o MENDES MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>${pasta.temVLC() ? `<section><h3>Programa para Windows</h3><p>É este mesmo site instalado no computador. Ele abre sozinho no VLC o que o navegador não toca: AVI, DVD, ISO, som AC-3 e DTS.</p><div class="acoes"><a class="botao" href="https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe">Baixar o instalador</a></div><p class="ajuda">Para levar perfis, lista e onde parou, baixe o backup aqui e restaure lá. No programa, cole a chave do TMDB uma vez.</p></section>` : ""}`;
+  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o MENDES MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>${pasta.temVLC() ? `<section><h3>Programa para Windows</h3><p>É este mesmo site instalado no computador. Ele toca o que o navegador não toca, como AVI, DVD, ISO, som AC-3 e DTS, e deixa escolher o áudio.</p><div class="acoes"><a class="botao" href="https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe">Baixar o instalador</a></div><p class="ajuda">Para levar perfis, lista e onde parou, baixe o backup aqui e restaure lá. No programa, cole a chave do TMDB uma vez.</p></section>` : ""}`;
 }
 
 /* ---------- ajustes ---------- */
@@ -222,7 +230,7 @@ function abrirAjustes(foco) {
       <p class="ajuda">${pasta.pc ? "A chave fica só neste programa." : "A chave fica só neste navegador. Em outro computador, cole de novo."}</p></section>
     <section><h3>Idioma deste perfil</h3><p class="par"><span>Nomes</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p></section>
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
-      ${pasta.pc ? `<p class="ajuda">AVI, DVD, ISO e som AC-3 ou DTS abrem sozinhos no <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a>, que precisa estar instalado.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
+      ${pasta.pc ? `<p class="ajuda">Todos os formatos tocam dentro do programa. Quando o vídeo tem mais de um áudio, escolha qual ouvir no botão “Áudio”, no canto do vídeo. A escolha vale para a série toda.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
     <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Se ele não tiver a imagem, o site tira uma foto do próprio vídeo. Depois disso, capas, fotos, sinopses, a lista e o ponto em que cada perfil parou ficam neste aparelho${pasta.pc ? ", junto com os personagens dos avatares" : ""}.</p></section>
     ${instalacao()}
@@ -266,18 +274,24 @@ $$("dialog:not(#quem)").forEach((d) => d.addEventListener("click", (e) => { if (
 
 /* ---------- corrigir título ---------- */
 function corrigir(it) {
-  const f = it.ficha, d = $("#corrigir"), v = { titulo: it.titulo, poster: it.poster };
+  const f = it.ficha, d = $("#corrigir"), v = { titulo: it.titulo, poster: it.poster, logo: it.visual.logo || "" };
   const nomes = f ? [["Português", f.pt.titulo, f.pt.poster], ["Inglês", f.en.titulo, f.en.poster], ["Original", f.original, ""]].filter((x, i, l) => x[1] && l.findIndex((y) => y[1] === x[1]) === i) : [];
   d.innerHTML = `<header><h2>Corrigir título</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo">
-    <form id="c-visual"><h3><label for="c-nome">Nome e capa</label></h3><input id="c-nome" maxlength="120" autocomplete="off" value="${esc(it.titulo)}" placeholder="${esc(it.automatico.titulo)}">
+    <form id="c-visual"><h3><label for="c-nome">Nome, capa e logo</label></h3><input id="c-nome" maxlength="120" autocomplete="off" value="${esc(it.titulo)}" placeholder="${esc(it.automatico.titulo)}">
       ${nomes.length ? `<div class="c-nomes">${nomes.map(([l, t, p]) => `<button type="button" class="botao" data-nome="${esc(t)}" data-poster="${esc(p)}"><small>${l}</small>${esc(t)}</button>`).join("")}</div>` : ""}
       ${f ? '<div class="c-capas" role="group" aria-label="Capas"></div><p class="ajuda" id="c-aviso" role="status"></p>' : ""}
-      <div class="acoes"><button class="botao forte">Salvar</button>${it.visual.titulo || it.visual.poster ? '<button type="button" class="botao" data-auto>Voltar ao automático</button>' : ""}</div></form>
+      <h3>Logo</h3><p class="ajuda">Aparece no lugar do nome, na página do título.</p><div class="c-logos" role="group" aria-label="Logos"></div>
+      <div class="acoes"><button class="botao forte">Salvar</button>${it.visual.titulo || it.visual.poster || it.visual.logo ? '<button type="button" class="botao" data-auto>Voltar ao automático</button>' : ""}</div></form>
     <section><h3>Não é este título?</h3>${ajustes.chave ? `<form id="c-busca"><input type="search" value="${esc(it.info.titulo)}" aria-label="Nome no TMDB"><button class="botao">Procurar</button></form><div class="achados" role="status"></div>` : '<p>Para procurar outro, coloque sua chave do TMDB nos ajustes.</p>'}</section></div>`;
   const nome = $("#c-nome", d), marcar = () => {
     $$("[data-capa]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.capa === v.poster)); $$("[data-nome]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.nome === v.titulo));
   };
-  let todas = [];
+  let todas = [], meu = v.logo.startsWith("data:") ? v.logo : "";
+  const logos = () => {
+    const l = [...new Set([it.automatico.logo, meu, v.logo !== "nenhum" && v.logo, ...(f?.logos || []).map((x) => x.c)].filter(Boolean))].slice(0, 24), atual = v.logo || it.automatico.logo || "nenhum";
+    $(".c-logos", d).innerHTML = l.map((c, i) => `<button type="button" data-logo="${esc(c)}" aria-label="Logo ${i + 1}" aria-pressed="${c === atual}"><img src="${esc(tmdb.imagem(c, "w500"))}" alt="" loading="lazy"></button>`).join("") + `<button type="button" data-logo="nenhum" aria-pressed="${atual === "nenhum"}">Nome escrito</button><button type="button" data-meu>${icone("pasta")}Imagem do computador…</button>`;
+  };
+  logos();
   const capas = (l) => {
     if (!f) return; todas = [...new Set([it.poster, f.pt.poster, f.en.poster, ...todas, ...l].filter(Boolean))];
     // as fichas guardam a w500, que aparece sem internet; as outras vêm menores
@@ -285,11 +299,13 @@ function corrigir(it) {
   };
   const salvar = (x) => {
     const n = bib.mudarVisual(it, x); if (!n) return aviso("Não há espaço no navegador para guardar.");
-    d.close(); desenhar({ manter: true }); aviso(x.titulo ? "Nome e capa guardados." : "Nome e capa automáticos de novo.");
+    d.close(); desenhar({ manter: true }); aviso(x.titulo ? "Guardado." : "Nome, capa e logo automáticos de novo.");
   };
   nome.oninput = () => { v.titulo = nome.value.trim(); marcar(); };
   $("#c-visual", d).onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.logo) { v.logo = b.dataset.logo === it.automatico.logo ? "" : b.dataset.logo; return logos(); }
+    if ("meu" in b.dataset) return logoDoComputador().then((x) => { if (x) { meu = v.logo = x; logos(); } }, () => aviso("Não consegui ler essa imagem."));
     if (b.dataset.capa) v.poster = b.dataset.capa;
     else if (b.dataset.nome) { nome.value = v.titulo = b.dataset.nome; if (b.dataset.poster) v.poster = b.dataset.poster; }
     else if ("auto" in b.dataset) return salvar({});
@@ -301,6 +317,22 @@ function corrigir(it) {
   if (ajustes.chave) procurarTitulo(it, d);
   d.showModal();
 }
+/** Diminui a imagem escolhida e devolve como "data:", que cabe junto dos outros dados e vai no backup. */
+const logoDoComputador = () => new Promise((ok, erro) => {
+  const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.id = "campo-logo"; i.hidden = true; document.body.append(i);
+  i.oncancel = () => { i.remove(); ok(null); };
+  i.onchange = async () => {
+    try {
+      const url = await new Promise((r, n) => { const l = new FileReader(); l.onload = () => r(l.result); l.onerror = n; l.readAsDataURL(i.files[0]); }), g = new Image(); g.src = url; await g.decode();
+      const w = g.naturalWidth || 500, h = g.naturalHeight || 200, c = document.createElement("canvas");
+      for (const lado of [500, 380, 280, 200]) {
+        const e = Math.min(1, lado / w, (lado * 0.6) / h); c.width = Math.max(1, Math.round(w * e)); c.height = Math.max(1, Math.round(h * e)); c.getContext("2d").drawImage(g, 0, 0, c.width, c.height);
+        const x = c.toDataURL("image/webp", 0.85); if (x.length < 60000 || lado === 200) return ok(x);
+      }
+    } catch (e) { erro(e); } finally { i.remove(); }
+  };
+  i.click();
+});
 function procurarTitulo(it, d) {
   const l = $(".achados", d), procurar = async () => {
     l.textContent = "Procurando…";

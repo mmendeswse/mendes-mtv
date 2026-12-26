@@ -1,0 +1,91 @@
+/* O cartão que cresce quando o mouse para em cima de um quadro: imagem, logo, estúdio, prévia do próprio vídeo, tempo que falta e botões.
+   A prévia não mexe em onde a pessoa parou. */
+import { $, icone } from "./util.js";
+import { ajustes } from "./banco.js";
+import { pc, enderecoDe } from "./pasta.js";
+import { converter } from "./conversa.js";
+import { faixasDeSom, tocaDireto, podeCopiar } from "./player.js";
+import * as bib from "./biblioteca.js";
+import * as telas from "./telas.js";
+
+let a = null, espera = 0, saida = 0, comSom = false, aoFechar = () => {};      // a: { el, de, v, video, conv, mudou }
+export const quandoFechar = (f) => { aoFechar = f; };
+export const aberta = () => !!a;
+const parado = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function fechar() {
+  clearTimeout(espera); clearTimeout(saida); espera = saida = 0;
+  if (!a) return;
+  const { el, video, conv, mudou } = a; clearTimeout(a.relogio); a = null;
+  conv?.fechar(); if (video) { video.pause(); const u = video.src; video.removeAttribute("src"); video.load(); if (u.startsWith("blob:")) URL.revokeObjectURL(u); }
+  el.remove(); if (mudou) aoFechar();
+}
+/** A lista mudou por aqui: as fileiras de trás se acertam quando o cartão fechar. */
+export const marcar = () => { if (a) a.mudou = true; };
+
+function abrir(card, it, v) {
+  fechar();
+  const r = card.querySelector(".capa").getBoundingClientRect(), el = document.createElement("div"); el.id = "previa"; el.innerHTML = telas.previa(it, v, card.getAttribute("href"));
+  document.body.append(el);
+  const L = document.documentElement.clientWidth, w = el.offsetWidth, h = el.offsetHeight, entre = (x, de, ate) => Math.max(de, Math.min(ate, x));
+  const x = entre(r.left + r.width / 2 - w / 2, 12, L - w - 12), y = entre(r.top + r.height / 2 - h / 2, 76, Math.max(76, innerHeight - h - 12));
+  el.style.left = x + scrollX + "px"; el.style.top = y + scrollY + "px";
+  el.style.transformOrigin = `${r.left + r.width / 2 - x}px ${r.top + r.height / 2 - y}px`; el.style.setProperty("--de", Math.min(0.9, r.width / w));
+  const eu = a = { el, de: card, v, video: null, conv: null, mudou: false, relogio: 0 };
+  el.addEventListener("click", (e) => { const b = e.target.closest("[data-pv]"); if (b) { e.preventDefault(); comando(b.dataset.pv); } });
+  if (!parado()) eu.relogio = setTimeout(() => tocar(eu), 500);
+}
+
+async function tocar(eu) {
+  if (eu.video) return;
+  const { v, el } = eu, video = eu.video = document.createElement("video"), ainda = () => a === eu;
+  const semVideo = () => { if (!ainda()) return; eu.conv?.fechar(); eu.conv = null; video.remove(); el.classList.remove("tocando", "pronta"); el.classList.add("sem"); };      // fica só a imagem
+  const estado = () => { el.classList.toggle("parada", video.paused); const b = $("[data-pv=play]", el); b.innerHTML = icone(video.paused ? "play" : "pausa"); };
+  const ponto = (d) => { const f = bib.fracao(v), t = f > 0 && f < 1 ? f * d : 0; return t > 5 && t < d - 20 ? t : d > 60 ? d * 0.12 : 0; };      // de onde parou, ou um pouco depois da abertura
+  video.muted = !comSom; video.volume = Math.min(1, Math.max(0, +ajustes.volume || 0)); video.playsInline = true; video.preload = "auto"; video.tabIndex = -1;
+  video.addEventListener("error", () => { if (video.getAttribute("src")) semVideo(); });
+  video.addEventListener("ended", fechar);
+  for (const n of ["play", "pause"]) video.addEventListener(n, () => { if (ainda()) estado(); });
+  video.addEventListener("playing", () => { if (!ainda()) return; if (!video.videoWidth) return semVideo(); el.classList.add("pronta"); });
+  try {
+    if ((await bib.acesso(false)) !== "granted") return semVideo();
+    const f = await bib.arquivo(v.arquivo.caminho), info = pc ? await pc.video(v.arquivo.caminho) : null;
+    if (!ainda()) return;
+    $(".pv-tela a", el).append(video);
+    const som = info && faixasDeSom(v, info), sessao = info && { info, audio: som.audio, audios: som.audios };
+    if (info && !tocaDireto(sessao)) eu.conv = converter(video, v.arquivo.caminho, info, { copiar: podeCopiar(info), queimar: null, audio: som.audio?.i ?? null }, ponto(info.dur), semVideo);
+    else { video.addEventListener("loadedmetadata", () => { const t = isFinite(video.duration) ? ponto(video.duration) : 0; if (t) video.currentTime = t; }, { once: true }); video.src = enderecoDe(f); }
+    el.classList.add("tocando"); await video.play().catch(() => { if (ainda()) estado(); });
+  } catch { semVideo(); }
+}
+function comando(c) {
+  const { video } = a;
+  if (!video) return tocar(a);
+  if (c === "play") video.paused ? video.play().catch(() => {}) : video.pause();
+  else if (c === "som") { comSom = video.muted; video.muted = !comSom; $("[data-pv=som]", a.el).innerHTML = icone(comSom ? "som" : "mudo"); }
+  else if (isFinite(video.duration)) video.currentTime = Math.max(0, Math.min(video.duration - 1, video.currentTime + (c === "av" ? 10 : -10)));
+}
+export const somLigado = () => comSom;
+
+/** achar: dos dados do quadro para { it, v }. */
+export function iniciar(achar) {
+  let de = null, rato = false;                       // quadro embaixo do mouse
+  const esperar = () => { clearTimeout(espera); espera = setTimeout(() => {
+    const c = document.querySelector(".cartao[data-id]:hover"); if (!rato || a || !c || document.querySelector("dialog[open]") || document.body.classList.contains("tocando")) return;
+    const x = achar(c.dataset); if (x?.v) abrir(c, x.it, x.v);
+  }, 450); };
+  document.addEventListener("pointermove", (e) => {
+    rato = e.pointerType === "mouse"; if (!rato) return;
+    const c = e.target.closest?.(".cartao[data-id]");
+    if (a) {
+      if (a.el.contains(e.target) || (c && c === a.de)) { clearTimeout(saida); saida = 0; }
+      else saida ||= setTimeout(() => { de = null; fechar(); esperar(); }, 160);
+    } else if (c !== de) { de = c; if (c) esperar(); else clearTimeout(espera); }
+  });
+  document.documentElement.addEventListener("pointerleave", () => { de = null; rato = false; fechar(); });
+  // rolou a página ou a fileira: vale o que ficar embaixo do mouse quando parar
+  addEventListener("scroll", (e) => { if (!rato) return; if (a) { if (e.target !== document || !a.el.matches(":hover")) { fechar(); esperar(); } } else esperar(); }, { capture: true, passive: true });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(); });
+  addEventListener("pointerdown", (e) => { if (!a?.el.contains(e.target)) fechar(); }, true);
+  addEventListener("hashchange", () => { de = null; fechar(); }); addEventListener("blur", () => { a?.video?.pause(); }); addEventListener("pagehide", fechar);
+}

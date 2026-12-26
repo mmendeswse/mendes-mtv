@@ -3,7 +3,7 @@ import { ajustes } from "./banco.js";
 import { normalizar } from "./nomes.js";
 
 const API = "https://api.themoviedb.org/3";
-export const imagem = (c, tam) => (c ? `https://image.tmdb.org/t/p/${tam}${c}` : "");
+export const imagem = (c, tam) => (!c ? "" : c.startsWith("data:") ? c : `https://image.tmdb.org/t/p/${tam}${c}`);
 export class ErroTMDB extends Error { constructor(tipo, msg) { super(msg); this.tipo = tipo; } }
 export const CAPA = /^\/[\w-]+\.(jpg|jpeg|png|webp)$/i;
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -68,6 +68,7 @@ async function procurar(tipo, info) {
   return null;
 }
 
+const estudio = (d) => (d?.production_companies?.[0] || d?.networks?.[0])?.name || "";
 const lingua = (d) => ({ titulo: d.title || d.name || "", sinopse: d.overview || "", poster: d.poster_path || "", slogan: d.tagline || "" });
 export async function ficha(tipo, id) {
   const r = `/${rotaTipo(tipo)}/${id}`, cl = tipo === "serie" ? "content_ratings" : "release_dates";
@@ -85,9 +86,10 @@ export async function ficha(tipo, id) {
     classificacao: (br?.rating || br?.release_dates?.map((x) => x.certification).find(Boolean) || "").trim(),
     elenco: (pt.credits?.cast || []).slice(0, 12).map((c) => ({ nome: c.name, papel: c.character || "", foto: c.profile_path || "" })),
     por: tipo === "serie" ? (pt.created_by || []).map((c) => c.name) : (pt.credits?.crew || []).filter((c) => c.job === "Director").map((c) => c.name),
-    temporadas: {}, ...(tipo === "filme" ? { colecao: pt.belongs_to_collection?.id || null } : {})
+    estudio: estudio(pt), temporadas: {}, ...(tipo === "filme" ? { colecao: pt.belongs_to_collection?.id || null } : {})
   };
 }
+export const estudioDe = async (tipo, id) => estudio(await pedir(`/${rotaTipo(tipo)}/${id}`, { language: "pt-BR" }));
 /** Só o idioma original, para fichas guardadas antes de o site precisar dele. */
 export const idiomaDe = async (tipo, id) => (await pedir(`/${rotaTipo(tipo)}/${id}`, { language: "pt-BR" }))?.original_language || "";
 /** As capas que o TMDB tem: primeiro as brasileiras, depois em português, inglês, idioma original e sem texto. */
@@ -95,6 +97,12 @@ export async function capas(tipo, id, idioma = "") {
   const r = await pedir(`/${rotaTipo(tipo)}/${id}/images`, { include_image_language: [...new Set(["pt", "en", idioma, "null"])].filter(Boolean).join(",") });
   const peso = (p) => (p.iso_639_1 === "pt" ? (p.iso_3166_1 === "BR" ? 0 : 1) : p.iso_639_1 === "en" ? 2 : p.iso_639_1 ? 3 : 4);
   return (r?.posters || []).map((p, i) => [peso(p), i, p.file_path]).filter((x) => CAPA.test(x[2])).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 48).map((x) => x[2]);
+}
+/** Todos os logos do título, em qualquer língua: [{ c: caminho, l: idioma ou "" }]. Os brasileiros vêm antes dos de Portugal. */
+export async function logos(tipo, id) {
+  const r = await pedir(`/${rotaTipo(tipo)}/${id}/images`), v = new Set();
+  return (r?.logos || []).map((x) => ({ c: x.file_path.replace(/\.svg$/i, ".png"), l: x.iso_639_1 || "", br: x.iso_3166_1 === "BR" }))      // o TMDB entrega em PNG os que são SVG
+    .filter((x) => CAPA.test(x.c) && !v.has(x.c) && v.add(x.c)).sort((a, b) => b.br - a.br).map(({ c, l }) => ({ c, l })).slice(0, 40);
 }
 /** Só a coleção de um filme cuja ficha foi guardada antes de o site mostrar sequências. */
 export const colecaoDe = async (id) => (await pedir(`/movie/${id}`, { language: "pt-BR" }))?.belongs_to_collection?.id || null;

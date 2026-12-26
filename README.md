@@ -25,14 +25,13 @@ em MP4, porque o Safari não toca MKV nem AVI.
 
 ### Programa para Windows
 
-É o mesmo site numa janela própria, que lê o HD direto e abre no VLC o que o navegador não toca (AVI, DVD, ISO, som AC-3 e
-DTS). O ponto em que você para no VLC também fica guardado.
+É o mesmo site numa janela própria, que lê o HD direto e toca também o que o navegador não toca (AVI, DVD, ISO, H.265,
+som AC-3 e DTS). Não precisa do VLC.
 
-1. Instale o [VLC](https://www.videolan.org/vlc/), se ainda não tiver.
-2. Baixe o [instalador](https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe) e dê
+1. Baixe o [instalador](https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe) e dê
    dois cliques. Ele instala, cria o atalho e abre. Se o Windows avisar que não conhece o programa, escolha **Mais
    informações** e **Executar assim mesmo**.
-3. Escolha a pasta e cole a chave do TMDB uma vez. Para trazer perfis, lista e progresso do site, baixe o backup lá e
+2. Escolha a pasta e cole a chave do TMDB uma vez. Para trazer perfis, lista e progresso do site, baixe o backup lá e
    restaure no programa, na engrenagem.
 
 ### Onde colocar a chave do TMDB
@@ -54,6 +53,11 @@ Toque no círculo no alto à direita para criar um perfil para cada pessoa, com 
 perfil tem a sua lista, o “Continuar assistindo”, os vistos e os idiomas. A pasta, a chave e as fichas são de todos.
 Com mais de um perfil, o site pergunta “Quem vai assistir?” ao abrir. Os perfis ficam neste aparelho e vão no backup;
 eles separam as listas, mas não têm senha.
+
+### Cartão com prévia
+
+Com o mouse parado sobre um quadro, ele cresce e mostra a imagem, o logo, o estúdio, o episódio, o tempo que falta e uma
+prévia do próprio vídeo, sem som até você ligar. A prévia não muda o ponto em que você parou.
 
 ### Sequências
 
@@ -86,14 +90,21 @@ nome dos títulos, não o endereço no disco. Para outro computador, baixe o bac
 | Legendas | `Filme.pt-BR.srt` ao lado do vídeo ou na pasta `Subs` (.srt, .vtt, .ass) |
 
 Se o nome não existir entre os filmes, o site procura entre as séries, e vice-versa. Quando a ficha vier errada, abra o
-título e use **Corrigir título**, que também troca só o nome mostrado e a capa. Um `{tmdb-603}` no nome também resolve.
+título e use **Corrigir título**, que também troca só o nome mostrado, a capa e o logo (um do TMDB ou uma imagem sua). Um `{tmdb-603}` no nome também resolve.
 
 ## Formatos
 
 Quem toca o vídeo é o Chrome. MP4 e a maioria dos MKV com H.264 e som AAC funcionam. AVI não abre, som AC-3
 e DTS fica mudo, e H.265 depende da placa de vídeo. Nesses casos o site avisa e baixa uma lista que o
 [VLC](https://www.videolan.org/vlc/) abre do ponto em que você parou; em séries, com os episódios seguintes.
-Legendas e áudios embutidos no MKV só podem ser trocados no VLC.
+No site, legendas e áudios embutidos no MKV só podem ser trocados no VLC. No programa, dá para trocar no próprio player.
+
+### Todos os vídeos dentro do programa
+
+O programa toca na própria janela o que o Chrome não conhece: AVI, WMV, TS, DVD (pasta ou ISO), H.265, som AC-3 e DTS. Ele leva o
+[FFmpeg](https://ffmpeg.org) junto e converte na hora, sem gravar nada no HD. Quando o arquivo tem mais de um áudio, o botão
+**Áudio** deixa escolher; a escolha vale para a série toda e para cada perfil. As legendas de dentro do arquivo também aparecem.
+No DVD, toca o vídeo principal, sem os menus nem as legendas do disco. O VLC só abre pelo botão.
 
 ### O programa no HD, e os vídeos no computador
 
@@ -104,7 +115,6 @@ No programa, em Ajustes, "HD e computador":
 - **Copiar tudo para este computador** copia vídeos, legendas e capas para a pasta que você escolher, com perfis e onde parou,
   e passa a ler de lá. Nada é apagado do HD. Se parar no meio, continua com o que falta.
 
-O VLC usado é o do computador. Sem ele, serve um VLC portátil numa pasta `VLC` dentro de `MENDES MTV`.
 
 ## Privacidade
 
@@ -130,6 +140,7 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/perfis.js` | Perfis e editor de avatar (`dados/personagens.json` é a galeria, a mesma do app de finanças) |
 | `js/banco.js` | O que fica guardado no navegador, e o backup |
 | `js/imagens.js`, `js/guarda.js` | Baixam e guardam as imagens e as cópias do site |
+| `js/conversa.js` | No programa: recebe o vídeo convertido (com `computador/converter.cjs` e `computador/dvd.cjs`) |
 | `js/mudar.js` | No programa: levar para o HD e copiar para o computador (com `computador/mudanca.cjs`) |
 | `js/quadros.js` | Tira a foto dos vídeos que não têm imagem no TMDB |
 | `sw.js` | Entrega as cópias guardadas e abre o site sem internet |

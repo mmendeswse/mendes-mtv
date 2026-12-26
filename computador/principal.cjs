@@ -1,6 +1,6 @@
 /* MENDES MTV para o computador: a mesma página do site numa janela própria, lendo o HD direto e usando o VLC. */
 const { app, BrowserWindow, session, protocol, ipcMain, dialog, shell, Menu, powerSaveBlocker } = require("electron");
-const fs = require("node:fs"), path = require("node:path"), { dentro, listar, entregar } = require("./arquivos.cjs"), vlc = require("./vlc.cjs"), mudanca = require("./mudanca.cjs");
+const fs = require("node:fs"), path = require("node:path"), { dentro, listar, entregar } = require("./arquivos.cjs"), vlc = require("./vlc.cjs"), mudanca = require("./mudanca.cjs"), converter = require("./converter.cjs");
 
 const ORIGEM = "app://mendes", SITE = app.isPackaged ? path.join(process.resourcesPath, "site") : path.join(__dirname, "..");
 // PROGRAMA: a pasta do MENDES MTV.exe. Com uma pasta "dados" ao lado, é a cópia que mora no HD: tudo fica guardado ali
@@ -33,7 +33,8 @@ function abrirJanela() {
     const b = janela.getNormalBounds(); config.janela = { largura: b.width, altura: b.height, cheia: janela.isMaximized() }; salvar(); session.defaultSession.flushStorageData();
     if (vlc.tocando()) { e.preventDefault(); saindo = true; janela.hide(); }      // espera o VLC fechar, para guardar onde parou
   });
-  janela.on("closed", () => { janela = null; });
+  janela.on("closed", () => { janela = null; converter.parar(); });
+  janela.webContents.on("did-start-loading", converter.parar);
   const fora = (u) => { if (/^https:\/\//.test(u)) shell.openExternal(u); };
   janela.webContents.setWindowOpenHandler(({ url }) => { fora(url); return { action: "deny" }; });
   janela.webContents.on("will-navigate", (e, u) => { if (!u.startsWith(ORIGEM + "/")) { e.preventDefault(); fora(u); } });
@@ -60,6 +61,7 @@ atender("listar", async () => {
 });
 atender("info", async (c) => { const p = dentro(config.pasta, c); try { const s = await fs.promises.stat(p); return { tamanho: s.size, data: s.mtimeMs }; } catch { return null; } });
 atender("caminho", (c) => dentro(config.pasta, c));
+atender("video", async (c) => { const p = dentro(config.pasta, c); try { return p && (await converter.info(p)); } catch (e) { console.warn(e.message); return null; } });
 atender("vlc", async (id, c, { tempo = 0, legenda = null } = {}) => {
   const p = dentro(config.pasta, c); if (!p || !fs.existsSync(p)) return "arquivo";
   const ok = await vlc.tocar(p, { tempo: +tempo || 0, legenda: legenda && dentro(config.pasta, legenda) }, (x) => { if (janela) { janela.webContents.send("vlc", { id, ...x, saindo }); if (x.fim && !x.trocado) { if (saindo) setTimeout(() => { if (saindo) janela?.close(); }, 1500); else janela.focus(); } } });
@@ -114,6 +116,10 @@ function servir(r) {
   let c; try { c = decodeURIComponent(u.pathname.slice(1)); } catch { return new Response("", { status: 400 }); }
   if (c === "midia/:mudanca") return new Response('<!DOCTYPE html><script type="module" src="/midia/:mudanca.js"></script>', { headers: { "content-type": "text/html" } });
   if (c === "midia/:mudanca.js") return entregar(path.join(__dirname, "mudanca.js"), r);
+  if (c === "midia/:vivo" || c === "midia/:legenda") {       // o que a janela não entende, convertido na hora
+    const q = u.searchParams, n = (k) => (q.get(k) ? +q.get(k) : null), arq = dentro(config.pasta, q.get("c") || ""); if (!arq) return new Response("", { status: 404 });
+    return (c === "midia/:legenda" ? converter.legenda(arq, n("i") || 0) : converter.tocar(arq, { t: n("t") || 0, audio: n("a"), copiar: q.get("v") === "1", queimar: n("q") })).catch((e) => { console.warn(e.message); return new Response("", { status: 500 }); });
+  }
   const p = c.startsWith("midia/") ? dentro(config.pasta, c.slice(6)) : dentro(SITE, c || "index.html");
   return p ? entregar(p, r) : new Response("", { status: 404 });
 }
@@ -131,4 +137,5 @@ else {
     Menu.setApplicationMenu(null); abrirJanela();
   });
   app.on("window-all-closed", () => app.quit());
+  app.on("will-quit", converter.parar);
 }

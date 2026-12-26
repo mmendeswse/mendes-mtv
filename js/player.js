@@ -1,9 +1,10 @@
-/* Player: toca o arquivo direto do disco. Quando o Chrome não conhece o formato, abre no VLC. */
+/* Player: toca o arquivo direto do disco. O que o Chrome não conhece, o programa converte na hora (js/conversa.js); no site, abre no VLC. */
 import { $, $$, esc, icone, relogio, aviso, baixar } from "./util.js";
-import { ajustes, salvarAjustes, progresso } from "./banco.js";
+import { ajustes, salvarAjustes, progresso, audios, salvarAudios } from "./banco.js";
 import { decodificar, lerLegenda } from "./legendas.js";
 import { urlArquivo, caminhoLocal } from "./nomes.js";
 import { temVLC, pc, enderecoDe } from "./pasta.js";
+import { converter, entende, nomear } from "./conversa.js";
 import * as bib from "./biblioteca.js";
 
 let a = null;      // sessão atual: { v, url, falas, ... }
@@ -11,9 +12,8 @@ const caixa = () => $("#player");
 
 export async function tocar(v, { doInicio = false } = {}) {
   fechar();
-  if (soNoVLC(v)) return tocarNoVLC(v, doInicio ? 0 : progresso[v.chave]?.t || 0);
   const p = caixa(), it = v.item, prox = bib.seguinte(v);
-  const eu = a = { v, url: "", falas: [], atraso: 0, faixas: bib.legendas(v), corte: new AbortController(), salvo: 0 };
+  const eu = a = { v, url: "", falas: [], atraso: 0, faixas: [...bib.legendas(v)], audios: [], audio: null, info: null, conv: null, corte: new AbortController(), salvo: 0 };
   const sig = { signal: eu.corte.signal };
   p.hidden = false; document.body.classList.add("tocando");
   p.innerHTML = `
@@ -26,7 +26,7 @@ export async function tocar(v, { doInicio = false } = {}) {
         <button data-p="mudo" aria-label="Som">${icone("som")}</button><input class="p-volume" type="range" min="0" max="1" step="0.05" value="${+ajustes.volume}" aria-label="Volume">
         <span class="p-relogio">0:00 / 0:00</span><i class="vao"></i>
         ${prox ? `<button data-p="prox" aria-label="Próximo: ${esc(prox.titulo)}" title="Próximo: ${esc(prox.sub)}">${icone("prox")}</button>` : ""}
-        <button data-p="menu" aria-label="Legendas e velocidade" aria-expanded="false">${icone("legenda")}</button>
+        <button data-p="menu" class="p-audio" hidden></button><button data-p="menu" aria-label="Áudio, legendas e velocidade" aria-expanded="false">${icone("legenda")}</button>
         ${temVLC() ? `<button data-p="vlc" aria-label="Abrir no VLC" title="Abrir no VLC">${icone("fora")}</button>` : ""}
         <button data-p="pip" aria-label="Janela flutuante">${icone("janela")}</button><button data-p="tela" aria-label="Tela cheia">${icone("tela")}</button>
       </div></div>
@@ -47,21 +47,26 @@ export async function tocar(v, { doInicio = false } = {}) {
 
   video.addEventListener("loadedmetadata", () => {
     const t = progresso[v.chave]?.t || 0;
-    if (!doInicio && t > 5 && t < video.duration - 20) video.currentTime = t;
+    if (!eu.conv && !doInicio && t > 5 && t < video.duration - 20) video.currentTime = t;
     if (!video.videoWidth) falhou("imagem");
   }, sig);
   video.addEventListener("timeupdate", () => {
     tempoNaTela();
     if (Math.abs(video.currentTime - eu.salvo) > 5) { eu.salvo = video.currentTime; guardar(); }
     // o Chrome toca em silêncio quando não conhece o áudio (AC-3, DTS)
-    if (!eu.ouviu && !video.paused && video.currentTime - (eu.inicio ??= video.currentTime) > 1.5) { eu.ouviu = true; if ((pc || navigator.userAgentData) && video.webkitAudioDecodedByteCount === 0) falhou("som"); }
+    if (!eu.ouviu && !eu.conv && !(eu.info && !eu.audios.length) && !video.paused && video.currentTime - (eu.inicio ??= video.currentTime) > 1.5) { eu.ouviu = true; if ((pc || navigator.userAgentData) && video.webkitAudioDecodedByteCount === 0) falhou("som"); }
   }, sig);
   video.addEventListener("seeking", () => { if (!eu.ouviu) eu.inicio = undefined; }, sig);
   for (const ev of ["play", "pause"]) video.addEventListener(ev, () => { const b = $("[data-p=play]", p); if (b) b.innerHTML = icone(video.paused ? "play" : "pausa"); acordar(); if (video.paused) guardar(); }, sig);
   video.addEventListener("waiting", () => { $(".girando", p).hidden = false; }, sig);
   for (const ev of ["playing", "canplay", "error"]) video.addEventListener(ev, () => { $(".girando", p).hidden = true; }, sig);
   video.addEventListener("error", () => falhou("formato"), sig);
-  video.addEventListener("ended", () => { bib.anotar(v, video.duration, video.duration); if (prox && ajustes.proximo) contarProximo(prox); else if (prox) acordar(); else sair(); }, sig);
+  video.addEventListener("ended", () => {
+    if (eu.conv && !eu.conv.chegouAoFim()) {         // a conversão parou no meio: pula o trecho com defeito, uma vez
+      if (eu.pulou && video.currentTime - eu.pulou < 60) { const c = video.currentTime; return falhou(c > 0 ? "meio" : "formato"); }
+      eu.pulou = video.currentTime + 3; ligar(eu, {}, eu.pulou); return;
+    }
+    bib.anotar(v, video.duration, video.duration); if (prox && ajustes.proximo) contarProximo(prox); else if (prox) acordar(); else sair(); }, sig);
   tempo.addEventListener("input", () => { if (video.duration) { video.currentTime = tempo.value * video.duration; tempoNaTela(); } }, sig);
   tempo.addEventListener("mousemove", (e) => { const d = $(".p-dica", p), r = tempo.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); d.hidden = !video.duration; d.textContent = relogio(f * video.duration); d.style.left = f * 100 + "%"; }, sig);
   tempo.addEventListener("mouseleave", () => { $(".p-dica", p).hidden = true; }, sig);
@@ -70,11 +75,50 @@ export async function tocar(v, { doInicio = false } = {}) {
   try {
     const f = await bib.arquivo(v.arquivo.caminho);
     if (a !== eu) return;
-    eu.url = video.src = enderecoDe(f);     // lê aos poucos do disco, sem carregar o filme inteiro
-    video.play().catch(() => {});
+    if (pc) { $(".girando", p).hidden = false; const i = await pc.video(v.arquivo.caminho).catch(() => null); if (a !== eu) return; conhecer(eu, i); }
+    const t = progresso[v.chave]?.t || 0;
+    if (eu.info && !tocaDireto(eu)) ligar(eu, {}, !doInicio && t > 5 && t < (eu.info.dur || Infinity) - 20 ? t : 0);
+    else { eu.url = video.src = enderecoDe(f); video.play().catch(() => {}); }     // lê aos poucos do disco, sem carregar o filme inteiro
   } catch (e) { if (a === eu) falhou("arquivo"); return; }
-  if (ajustes.legenda) { const l = eu.faixas.find((x) => x.idioma === ajustes.legenda && !/forçada/.test(x.rotulo)) || eu.faixas.find((x) => !x.idioma); if (l) await usarLegenda(l); }
-  desenharFala(eu); acordar();
+  desenharFala(eu); acordar(); legendaSozinha(eu);
+}
+
+/* ---------- programa de computador: faixas e conversão ---------- */
+const grupoDe = (v) => [...v.item.chaves].sort()[0];
+/** Os áudios do arquivo e o que vai tocar: o que a pessoa já escolheu nesta série, ou o principal do arquivo. */
+export function faixasDeSom(v, info) {
+  const q = audios[grupoDe(v)], l = nomear(info.audios, v.item.ficha?.idioma, "Áudio"), igual = (x) => q && (q.idioma ? x.idioma === q.idioma : x.titulo === q.titulo);
+  return { audios: l, audio: l.find((x) => igual(x) && x.titulo === q.titulo) || l.find(igual) || l.find((x) => x.padrao) || l[0] || null };
+}
+/** Guarda o que há dentro do arquivo. */
+function conhecer(eu, info) {
+  if (!info) return;
+  eu.info = info; Object.assign(eu, faixasDeSom(eu.v, info));
+  eu.faixas.push(...nomear(info.legendas, "", "Legenda").map((l) => ({ rotulo: l.rotulo + (l.forcada ? " (forçada)" : "") + " · do vídeo", idioma: l.idioma, dentro: l.i, imagem: l.imagem })));
+  audioNaTela();
+}
+function audioNaTela() { const b = $(".p-audio", caixa()); b.hidden = a.audios.length < 2; b.textContent = "Áudio: " + (a.audio?.rotulo || ""); }
+const DIRETO = /^(aac|mp3|opus|vorbis|flac)$/;
+export const tocaDireto = ({ info, audio, audios: l }) => /mp4|matroska/.test(info.formato) && entende(info.video) && (!audio || (audio === l[0] && DIRETO.test(audio.codec)));
+export const podeCopiar = (info) => entende(info.video) && !/avi/.test(info.formato);
+function ligar(eu, op, t) {
+  const { video, info } = eu, parado = video.paused && !!video.currentSrc && !video.ended, antes = eu.conv?.op || {}; eu.conv?.fechar(); if (eu.url) URL.revokeObjectURL(eu.url);
+  $(".girando", caixa()).hidden = false; $(".p-painel", caixa()).hidden = true;
+  eu.conv = converter(video, eu.v.arquivo.caminho, info, { copiar: podeCopiar(info), queimar: null, ...antes, audio: eu.audio?.i ?? null, ...op }, t, () => { if (a === eu) falhou("formato"); });
+  eu.url = eu.conv.url; if (!parado) video.play().catch(() => {});
+}
+function usarAudio(x) {
+  const eu = a; if (!x || x === eu.audio) return;
+  eu.audio = x; audios[grupoDe(eu.v)] = { idioma: x.idioma, titulo: x.titulo }; salvarAudios(); audioNaTela();
+  if (eu.conv) eu.conv.mudar({ audio: x.i }); else ligar(eu, {}, eu.video.currentTime);
+  legendaSozinha(eu);
+}
+/** Liga a legenda preferida. A de dentro do vídeo só entra sozinha quando o áudio está em outra língua. */
+function legendaSozinha(eu) {
+  if (!ajustes.legenda || eu.faixa) return;
+  const serve = (x) => x.idioma === ajustes.legenda && !/forçada/.test(x.rotulo);
+  const l = eu.faixas.find((x) => x.dentro === undefined && serve(x)) || eu.faixas.find((x) => x.dentro === undefined && !x.idioma) || (eu.audio?.idioma && eu.audio.idioma !== ajustes.legenda && (eu.faixas.find((x) => serve(x) && !x.imagem) || eu.faixas.find(serve)));
+  if (l) usarLegenda(l);
 }
 
 function tempoNaTela() {
@@ -105,11 +149,12 @@ function comando(c, b) {
   else if (c === "visto") { bib.marcar([v], true); sair(); }
   else if (c === "seguir") $(".p-painel", caixa()).hidden = true;
   else if (c === "sair") sair();
-  else if (c === "legenda") { const l = a.faixas[b.dataset.i]; if (l) usarLegenda(l); else { a.falas = []; a.faixa = null; ajustes.legenda = ""; salvarAjustes(); } menu(true); }
+  else if (c === "legenda") { const l = a.faixas[b.dataset.i]; if (l) usarLegenda(l); else { a.falas = []; a.faixa = null; if (a.conv?.op.queimar != null) a.conv.mudar({ queimar: null }); ajustes.legenda = ""; salvarAjustes(); } menu(true); }
+  else if (c === "audio") { usarAudio(a.audios[b.dataset.i]); menu(true); }
   else if (c === "carregar") carregarLegenda();
   else if (c === "atraso") { a.atraso = Math.round((a.atraso + +b.dataset.n) * 10) / 10; menu(true); }
   else if (c === "tamanho") { ajustes.tamanhoLegenda = Math.min(200, Math.max(60, ajustes.tamanhoLegenda + +b.dataset.n)); $(".falas", caixa()).style.setProperty("--fala", ajustes.tamanhoLegenda / 100); salvarAjustes(); menu(true); }
-  else if (c === "vel") { video.playbackRate = +b.dataset.n; menu(true); }
+  else if (c === "vel") { video.defaultPlaybackRate = video.playbackRate = +b.dataset.n; menu(true); }
 }
 function teclado(e) {
   if (!a || e.target.closest("dialog") || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -124,12 +169,31 @@ function teclado(e) {
 /* ---------- legendas ---------- */
 async function usarLegenda(l) {
   const eu = a;
+  if (l.imagem) {                                    // legenda em imagem: vai desenhada no próprio vídeo
+    eu.falas = []; eu.faixa = l; if (l.idioma) { ajustes.legenda = l.idioma; salvarAjustes(); }
+    if (eu.conv) eu.conv.mudar({ queimar: l.dentro }); else ligar(eu, { queimar: l.dentro }, eu.video.currentTime);
+    return;
+  }
+  if (eu.conv?.op.queimar != null) eu.conv.mudar({ queimar: null });
+  if (l.dentro !== undefined && !l.falas) return lerDeDentro(eu, l);
   try {
     const falas = l.falas || lerLegenda(decodificar(await (await bib.arquivo(l.caminho)).arrayBuffer()));
     if (a !== eu) return;
     if (!falas.length) throw new Error("vazia");
     a.falas = l.falas = falas; a.faixa = l; if (l.idioma) { ajustes.legenda = l.idioma; salvarAjustes(); }
   } catch { aviso("Não consegui ler essa legenda."); }
+}
+/** A legenda de dentro do vídeo chega aos poucos, enquanto o arquivo é lido. */
+async function lerDeDentro(eu, l) {
+  eu.falas = []; eu.faixa = l; if (l.idioma) { ajustes.legenda = l.idioma; salvarAjustes(); }
+  try {
+    const r = await fetch(`midia/:legenda?${new URLSearchParams({ c: eu.v.arquivo.caminho, i: l.dentro })}`, { signal: eu.corte.signal }); if (!r.ok) throw new Error(r.status);
+    const leitor = r.body.pipeThrough(new TextDecoderStream()).getReader(); let texto = "", vez = 0;
+    for (;;) {
+      const { done, value } = await leitor.read(); if (a !== eu) return; if (!done) texto += value;
+      if (done || Date.now() - vez > 1500) { vez = Date.now(); const falas = lerLegenda(texto); if (eu.faixa === l) eu.falas = falas; if (done) { l.falas = falas; return; } }
+    }
+  } catch (e) { if (a === eu && e.name !== "AbortError" && eu.faixa === l) { eu.faixa = null; aviso("Não consegui ler essa legenda."); } }
 }
 function carregarLegenda() {
   const i = document.createElement("input"); i.type = "file"; i.accept = ".srt,.vtt,.ass,.ssa";
@@ -146,7 +210,7 @@ function menu(abrir) {
   const m = $(".p-menu", caixa()); m.hidden = !abrir; $("[data-p=menu]", caixa()).setAttribute("aria-expanded", abrir); acordar();
   if (!abrir) return;
   const op = (attr, texto, sim) => `<button ${attr} aria-pressed="${!!sim}">${sim ? icone("certo") : "<i></i>"}${esc(texto)}</button>`;
-  m.innerHTML = `<div><h3>Legendas</h3>${op('data-p="legenda" data-i="-1"', "Desligadas", !a.faixa)}${a.faixas.map((l, i) => op(`data-p="legenda" data-i="${i}"`, l.rotulo, a.faixa === l)).join("")}
+  m.innerHTML = `${a.audios.length ? `<div class="p-faixas"><h3>Áudio</h3>${a.audios.map((x, i) => op(`data-p="audio" data-i="${i}"`, x.rotulo, a.audio === x)).join("")}</div>` : ""}<div class="p-faixas"><h3>Legendas</h3>${op('data-p="legenda" data-i="-1"', "Desligadas", !a.faixa)}${a.faixas.map((l, i) => op(`data-p="legenda" data-i="${i}"`, l.rotulo, a.faixa === l)).join("")}
     ${op('data-p="carregar"', "Abrir um arquivo…")}</div>
     <div><h3>Ajuste da legenda</h3><p class="passo"><span>Tempo</span><button data-p="atraso" data-n="-0.5" aria-label="Adiantar a legenda">−</button><b>${a.atraso.toLocaleString("pt-BR")} s</b><button data-p="atraso" data-n="0.5" aria-label="Atrasar a legenda">+</button></p>
     <p class="passo"><span>Tamanho</span><button data-p="tamanho" data-n="-10" aria-label="Diminuir">−</button><b>${ajustes.tamanhoLegenda}%</b><button data-p="tamanho" data-n="10" aria-label="Aumentar">+</button></p>
@@ -156,12 +220,17 @@ function menu(abrir) {
 /* ---------- quando não dá para tocar aqui ---------- */
 function falhou(tipo) {
   if (!a) return;
-  // no programa, o que a janela não toca vai sozinho para o VLC, e da próxima vez vai direto
-  if (pc && tipo !== "arquivo") { const { v, video } = a; lembrarVLC(v); const t = video.currentTime || 0; fechar(); return tocarNoVLC(v, t > 10 ? t : progresso[v.chave]?.t || 0); }
+  // no programa, o que a janela não toca direto é convertido na hora; se nem assim, sobra o VLC, mas só quando a pessoa pede
+  if (a.info && tipo !== "arquivo" && tipo !== "meio") {
+    const t = a.video.currentTime || progresso[a.v.chave]?.t || 0;
+    if (!a.conv) return ligar(a, tipo === "som" ? {} : { copiar: false }, t);
+    if (a.conv.op.copiar) return ligar(a, { copiar: false }, t);
+  }
   const p = $(".p-painel", caixa()), nome = a.v.arquivo.caminho.split("/").pop();
-  const vlc = temVLC() ? " No VLC ele abre normalmente." : " Neste aparelho, abra pelo aplicativo VLC.";
+  const vlc = temVLC() ? (pc ? " Se tiver o VLC, tente por ele." : " No VLC ele abre normalmente.") : " Neste aparelho, abra pelo aplicativo VLC.";
   const [t, x] = {
-    formato: ["O navegador não toca este arquivo", "O formato do vídeo não é aceito aqui." + vlc],
+    formato: [pc ? "Não consegui tocar este arquivo" : "O navegador não toca este arquivo", (pc ? "Ele pode estar com defeito ou protegido." : "O formato do vídeo não é aceito aqui.") + vlc],
+    meio: ["O vídeo parou no meio", "O arquivo tem um trecho com defeito. Você pode avançar além dele." + vlc],
     imagem: ["O vídeo está sem imagem", "O navegador não conhece este tipo de imagem (costuma ser H.265)." + vlc],
     som: ["Este arquivo está sem som", "O navegador não conhece este tipo de áudio (costuma ser AC-3 ou DTS)." + vlc],
     arquivo: ["Não encontrei o arquivo", "O HD pode estar desconectado, ou o arquivo mudou de lugar. Conecte o HD ou atualize a biblioteca nos ajustes."]
@@ -170,7 +239,7 @@ function falhou(tipo) {
   p.hidden = false; $(".girando", caixa()).hidden = true;
   p.innerHTML = `<h2>${t}</h2><p>${x}</p><p class="arquivo">${esc(nome)}</p><div class="acoes">
     ${tipo === "arquivo" || !temVLC() ? "" : `<button class="botao forte" data-p="vlc">${icone("fora")}Abrir no VLC</button>`}
-    ${tipo === "som" ? `<button class="botao" data-p="seguir">Continuar sem som</button>` : tipo === "arquivo" ? "" : `<button class="botao" data-p="visto">Marcar como visto</button>`}
+    ${tipo === "som" || tipo === "meio" ? `<button class="botao" data-p="seguir">${tipo === "som" ? "Continuar sem som" : "Fechar aviso"}</button>` : tipo === "arquivo" ? "" : `<button class="botao" data-p="visto">Marcar como visto</button>`}
     <button class="botao" data-p="sair">Voltar</button></div>`;
   $("button", p).focus();
 }
@@ -186,23 +255,19 @@ function contarProximo(prox) {
   passo();
 }
 
-/* ---------- programa de computador: VLC ---------- */
-const SO_VLC = /\.(avi|vob|iso|wmv|mpe?g|flv|divx|rmvb|m2ts|ts|3gp)$/i, K = "mendes-mtv:vlc";
-const lembrados = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return {}; } };
-const lembrarVLC = (v) => { try { localStorage.setItem(K, JSON.stringify({ ...lembrados(), [v.arquivo.caminho]: 1 })); } catch { /* pergunta de novo da próxima vez */ } };
-const soNoVLC = (v) => !!pc && (SO_VLC.test(v.arquivo.caminho) || !!lembrados()[v.arquivo.caminho]);
+/* ---------- programa de computador: VLC, só pelo botão ---------- */
 let noVLC = null;                                    // { id, v }: o que está aberto lá
 async function tocarNoVLC(v, t) {
   const p = caixa(), id = String(Date.now()); noVLC = { id, v };
   p.hidden = false; document.body.classList.add("tocando");
   const painel = (h, x, botoes = "") => { p.innerHTML = `<div class="p-painel"><h2>${h}</h2><p>${x}</p><p class="arquivo">${esc(v.arquivo.caminho.split("/").pop())}</p><div class="acoes">${botoes}<a class="botao" href="#/titulo/${encodeURIComponent(v.item.id)}">Voltar</a></div></div>`; $(".botao", p).focus(); };
-  painel("Abrindo no VLC…", "O site não toca este formato, então ele abre no VLC. O ponto em que você parar fica guardado aqui.");
+  painel("Abrindo no VLC…", "O ponto em que você parar fica guardado aqui.");
   const l = ajustes.legenda && bib.legendas(v).find((x) => x.idioma === ajustes.legenda && !/forçada/.test(x.rotulo));
   const r = await pc.vlc(id, v.arquivo.caminho, { tempo: t, legenda: l?.caminho || null });
   if (noVLC?.id !== id) return;
   if (r === "ok") return painel("Tocando no VLC", "O ponto em que você parar fica guardado aqui.");
   noVLC = null;
-  if (r === "semvlc") painel("Falta o VLC", "Este formato precisa do VLC, que é grátis. Instale e abra o vídeo de novo.", '<a class="botao forte" href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">Baixar o VLC</a>');
+  if (r === "semvlc") painel("Falta o VLC", "Ele é grátis. Instale e abra o vídeo de novo.", '<a class="botao forte" href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">Baixar o VLC</a>');
   else painel("Não encontrei o arquivo", "O HD pode estar desconectado, ou o arquivo mudou de lugar.");
 }
 pc?.aoVLC(({ id, t, d, fim, saindo }) => {
@@ -246,7 +311,7 @@ const irPara = (v) => { if (v) location.replace(endereco(v)); };
 function sair() { location.hash = "#/titulo/" + encodeURIComponent(a.v.item.id); }
 export function fechar() {
   if (!a) { const p = caixa(); if (!p.hidden) { p.hidden = true; p.innerHTML = ""; document.body.classList.remove("tocando"); } return; }
-  guardar(); clearTimeout(dorme); a.corte.abort();
+  guardar(); clearTimeout(dorme); a.corte.abort(); a.conv?.fechar();
   if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
   a.video.pause(); a.video.removeAttribute("src"); a.video.load(); if (a.url) URL.revokeObjectURL(a.url);
   a = null;

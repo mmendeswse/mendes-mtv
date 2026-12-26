@@ -20,6 +20,10 @@ jobs:
         shell: bash
       - run: npm ci
         working-directory: computador
+      - name: Confere o FFmpeg baixado
+        shell: bash
+        run: |
+          echo "04e1307997530f9cf2fe35cba2ca7e8875ca91da02f89d6c7243df819c94ad00 *computador/node_modules/ffmpeg-static/ffmpeg.exe" | sha256sum -c -
       - run: npm run instalador
         working-directory: computador
       - name: Instala e abre de verdade
@@ -31,6 +35,12 @@ jobs:
           if (-not (Test-Path $exe)) { throw 'não instalou' }
           node computador/testar.mjs "$exe"
           if ($LASTEXITCODE -ne 0) { throw 'o programa não abriu' }
+      - name: Toca AVI, H.265 e som AC-3 dentro do programa
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          node computador/testar-video.mjs (Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/MENDES MTV.exe')
+          if ($LASTEXITCODE -ne 0) { throw 'o vídeo não tocou' }
       - name: Roda de um HD que muda de letra e copia para o computador
         shell: pwsh
         timeout-minutes: 12

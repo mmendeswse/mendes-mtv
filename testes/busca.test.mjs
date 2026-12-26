@@ -39,3 +39,7 @@ test("capas: as brasileiras primeiro", async () => {
   globalThis.fetch = async () => new Response(JSON.stringify({ posters: [{ iso_639_1: "es", file_path: "/es.jpg" }, { iso_639_1: null, file_path: "/n.jpg" }, { iso_639_1: "pt", iso_3166_1: "PT", file_path: "/pt.jpg" }, { iso_639_1: "pt", iso_3166_1: "BR", file_path: "/br.jpg" }, { iso_639_1: "en", file_path: "/en.jpg" }] }));
   const { capas } = await import("../js/tmdb.js"); assert.deepEqual(await capas("serie", 47, "es"), ["/br.jpg", "/pt.jpg", "/en.jpg", "/es.jpg", "/n.jpg"]);
 });
+test("logos: todas as línguas, SVG vira PNG, brasileiros primeiro", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ logos: [{ iso_639_1: "ja", file_path: "/ja.svg" }, { iso_639_1: "pt", iso_3166_1: "PT", file_path: "/pt.png" }, { iso_639_1: "pt", iso_3166_1: "BR", file_path: "/br.png" }, { iso_639_1: null, file_path: "/n.png" }] }));
+  const { logos } = await import("../js/tmdb.js"); assert.deepEqual(await logos("serie", 12971), [{ c: "/br.png", l: "pt" }, { c: "/ja.png", l: "ja" }, { c: "/pt.png", l: "pt" }, { c: "/n.png", l: "" }]);
+});
