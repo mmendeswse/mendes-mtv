@@ -52,7 +52,7 @@ final class Tocador {
     void encerrar() { parar(); try { tela.unregisterReceiver(semFone); } catch (IllegalArgumentException e) { /* não estava ligado */ } fim.post(() -> { synchronized (this) { if (vlc != null) vlc.release(); vlc = null; } fim.getLooper().quitSafely(); disco.getLooper().quitSafely(); }); }
     private static Handler linha(String n) { HandlerThread t = new HandlerThread(n); t.start(); return new Handler(t.getLooper()); }
     private synchronized LibVLC motor() {
-        if (vlc == null) { ArrayList<String> o = new ArrayList<>(); o.add("--no-sub-autodetect-file"); o.add("--no-video-title-show"); o.add("-vv"); o.add("--audio-time-stretch"); vlc = new LibVLC(tela.getApplicationContext(), o); }
+        if (vlc == null) { ArrayList<String> o = new ArrayList<>(); o.add("--no-sub-autodetect-file"); o.add("--no-video-title-show"); o.add("--audio-time-stretch"); vlc = new LibVLC(tela.getApplicationContext(), o); }
         return vlc;
     }
     private ParcelFileDescriptor abrirArquivo(String c) throws IOException { return Dvd.eh(c) ? Dvd.abrir(tela, arq, c, disco) : arq.abrir(c); }
@@ -79,6 +79,7 @@ final class Tocador {
 
     void tocar(int id, String caminho, double t, int audio, String idioma, int legenda, double ritmo, int volume, boolean parado) {
         parar(); final int minha = vez = id; abriu = false;
+        // na mesma fila que encerra: dois vídeos vivos ao mesmo tempo, na mesma tela, às vezes deixavam a imagem parada com o som andando
         Runnable abrir = () -> {
             ParcelFileDescriptor p = null; try { p = abrirArquivo(caminho); } catch (IOException e) { Log.w("MTV", e); }
             final ParcelFileDescriptor q = p; motor();
@@ -88,7 +89,7 @@ final class Tocador {
                 comecar(id, q, Dvd.eh(caminho), t, audio, idioma, legenda, ritmo, volume, parado);
             });
         };
-        if (antigo) new Thread(abrir).start(); else fim.post(abrir);
+        fim.post(abrir);
     }
     private void comecar(int id, ParcelFileDescriptor p, boolean dvd, double t, int audio, String idioma, int legenda, double ritmo, int volume, boolean parado) {
         aberto = p; IMedia m = new Media(motor(), p.getFileDescriptor());
@@ -99,8 +100,8 @@ final class Tocador {
         if (legenda >= 0) m.addOption(":sub-track-id=" + legenda);
         final MediaPlayer x = mp = new MediaPlayer(motor()); x.setMedia(m); m.release();
         quadro.setVisibility(View.VISIBLE); quadro.setKeepScreenOn(true);
-        if (!antigo || quadro.getChildCount() == 0) { quadro.removeAllViews(); quadro.addView(new VLCVideoLayout(tela), new FrameLayout.LayoutParams(-1, -1)); }
-        x.attachViews((VLCVideoLayout) quadro.getChildAt(0), null, true, false); som.requestAudioFocus(foco);
+        VLCVideoLayout v = new VLCVideoLayout(tela); quadro.removeAllViews(); quadro.addView(v, new FrameLayout.LayoutParams(-1, -1));       // uma tela nova para cada vídeo
+        x.attachViews(v, null, true, false); som.requestAudioFocus(foco);
         x.setEventListener((e) -> {
             if (mp != x) return;
             switch (e.type) {
@@ -127,9 +128,7 @@ final class Tocador {
         try { JSONObject i = descrever(m, dvd); if (i != null) i.put("tocando", x.getAudioTrack()); dizer(id, tipo, "d", Math.max(0, x.getLength()) / 1000.0, "info", i == null ? JSONObject.NULL : i); } catch (JSONException e) { Log.w("MTV", e); } finally { m.release(); }
     }
     void pausar() { if (mp != null && mp.isPlaying()) mp.pause(); }
-    private static boolean antigo = false;
     void mandar(int id, String o, double n) {
-        if (o.equals("antigo")) { antigo = n > 0; return; }
         final MediaPlayer x = mp; if (x == null || id != vez) return;
         switch (o) {
             case "play": som.requestAudioFocus(foco); x.play(); break;
@@ -152,7 +151,7 @@ final class Tocador {
         vez = 0; final MediaPlayer x = mp; final ParcelFileDescriptor p = aberto; mp = null; aberto = null;
         quadro.setKeepScreenOn(false);
         if (x == null) { fechar(p); return; }
-        x.setEventListener(null); x.detachViews(); if (!antigo) quadro.removeAllViews(); quadro.setVisibility(View.GONE); som.abandonAudioFocusRequest(foco);
+        x.setEventListener(null); x.detachViews(); quadro.removeAllViews(); quadro.setVisibility(View.GONE); som.abandonAudioFocusRequest(foco);
         fim.post(() -> { x.stop(); x.release(); fechar(p); });
     }
 
