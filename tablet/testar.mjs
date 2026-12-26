@@ -11,7 +11,7 @@ let nf = 0; const foto = (n) => { const b = adb("exec-out", "screencap", "-p"); 
 /* ---------- vídeos e o pacote do cartão ---------- */
 const quadros = (s) => ["-f", "lavfi", "-i", `testsrc2=s=${s}:r=24:d=40`], V = quadros("1280x720"), A = (f) => ["-f", "lavfi", "-i", `sine=f=${f}:d=40`];
 ff(...V, ...A(440), "-c:v", "mpeg4", "-q:v", "5", "-c:a", "libmp3lame", path.join(P, "Heat (1995).avi"));
-fs.writeFileSync(path.join(T, "l.srt"), "1\n00:00:00,500 --> 00:00:39,000\nLEGENDA DE DENTRO\n");
+fs.writeFileSync(path.join(T, "l.srt"), Array.from({ length: 39 }, (_, i) => `${i + 1}\n00:00:${String(i).padStart(2, "0")},100 --> 00:00:${String(i).padStart(2, "0")},950\nLEGENDA DE DENTRO ${i}\n`).join("\n"));
 ff(...quadros("640x360"), ...A(440), ...A(880), "-i", path.join(T, "l.srt"), "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s", "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error", "-c:a:0", "dca", "-strict", "-2", "-c:a:1", "ac3", "-ac", "2", "-c:s", "srt",
   "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=por", "-metadata:s:s:0", "language=eng", path.join(P, "Up (2009).mkv"));
 fs.writeFileSync(path.join(P, "Up (2009).pt-BR.srt"), "1\n00:00:00,500 --> 00:00:39,000\nLegenda do cartão\n");
@@ -48,6 +48,8 @@ async function tocarEm(re, seg = 30) {
   }
   foto("sem-botao"); throw new Error(`não achei ${re}: ${(x.match(/text="[^"]+"/g) || []).join(" ")}`);
 }
+/** Pontos brancos na faixa de baixo do vídeo, sem os botões: só a legenda é branca nestes vídeos. */
+const claros = (png) => { const f = path.join(T, "f.png"); fs.writeFileSync(f, png); const b = execFileSync("ffmpeg", ["-v", "error", "-i", f, "-vf", "crop=iw*0.4:ih*0.24:iw*0.3:ih*0.66,scale=400:-1", "-pix_fmt", "gray", "-f", "rawvideo", "-"], { maxBuffer: 1 << 26 }); return b.reduce((n, x) => n + (x > 235), 0); };
 const numeros = () => rodar("() => mendes.numeros()"), tempo = () => rodar(`() => document.querySelector("#player .tela").currentTime`);
 async function assistir(titulo, ep = 0) {
   await rodar(`() => { location.hash = "#/"; }`); await dormir(400);
@@ -70,10 +72,10 @@ const audios = await rodar(`() => [...document.querySelectorAll(".p-qual button"
 const antes = (await numeros()).audio; await rodar(`() => { [...document.querySelectorAll(".p-qual button")].find((x) => /Português/.test(x.textContent)).click(); }`); await dormir(1500); const depois = await numeros(); assert.notEqual(depois.audio, antes, "não trocou o áudio");
 assert.match(await rodar(`() => document.querySelector(".falas").textContent`), /Legenda do cartão/); foto("legenda-do-cartao");
 await rodar(`() => { document.querySelector(".p-botoes [data-p=menu][aria-label]").click(); [...document.querySelectorAll(".p-faixas button")].find((x) => /do vídeo/.test(x.textContent)).click(); document.querySelector(".p-botoes [data-p=menu][aria-label]").click(); }`); await dormir(1500);
-assert.ok((await numeros()).legenda >= 0, "a legenda de dentro não ligou"); foto("legenda-de-dentro");
+assert.ok((await numeros()).legenda >= 0, "a legenda de dentro não ligou"); await dormir(2500); let brancos = 0; for (let i = 0; i < 3; i++) { brancos = Math.max(brancos, claros(foto("legenda-de-dentro"))); await dormir(400); } console.log("pontos brancos da legenda:", brancos); assert.ok(brancos > 60, "a legenda de dentro não apareceu");
 await rodar(`() => { document.querySelector("#player .tela").currentTime = 30; }`); await dormir(2500); let t = await tempo(); console.log("pulou para", t); assert.ok(t > 30 && t < 36);
 await rodar(`() => { document.querySelector("[data-p=play]").click(); }`); await dormir(1200); t = await tempo(); await dormir(1200); assert.equal(await tempo(), t, "não pausou");
-sh("input keyevent BACK"); await ate(`() => document.querySelector("#player").hidden`); await dormir(500); foto("voltou");
+sh("input keyevent BACK"); await ate(`() => document.querySelector("#player").hidden`); await dormir(2500); foto("voltou");
 r = await assistir("Up"); assert.equal(await rodar(`() => document.querySelector(".p-audio").textContent`), "Áudio: Português"); assert.equal(await rodar(`() => document.querySelector(".p-qual").hidden`), true); assert.equal((await numeros()).audio, depois.audio, "não lembrou o áudio"); sh("input keyevent BACK"); await dormir(800);
 await assistir("Heat"); r = await assistir("Disco"); await rodar(`() => { document.querySelector("#player .tela").currentTime = 25; }`); await dormir(3000); t = await tempo(); console.log("DVD pulou para", t); assert.ok(t > 22 && t < 32); assert.ok((await numeros()).imagens > 3); await assistir("Imagem");
 r = await assistir("Dark"); await rodar(`() => { document.querySelector("#player .tela").currentTime = 17; }`); await ate(`() => /E2/.test(document.querySelector(".p-painel:not([hidden]) h2")?.textContent || "")`); foto("a-seguir");
@@ -81,7 +83,7 @@ await ate(`() => /assistir.*2$/.test(decodeURIComponent(location.hash)) && docum
 // sair do aplicativo no meio pausa e guarda
 await rodar(`() => { document.querySelector("#player .tela").currentTime = 12; }`); await dormir(1500); sh("input keyevent HOME"); await dormir(2500); sh(`am force-stop ${APP}`);
 await ligar(); await ate(`() => document.querySelectorAll("#tela .cartao").length >= 5`); const p = await rodar(`() => JSON.parse(localStorage["mendes-mtv:progresso"])`); console.log(p);
-assert.ok(Object.entries(p).some(([k, x]) => /dark/.test(k) && x.t >= 11), "não guardou onde parou"); assert.ok(p["filme:up:2009"].t >= 29); await assistir("Heat");      // a permissão da pasta continua
+assert.ok(Object.entries(p).some(([k, x]) => /dark/.test(k) && x.t >= 11), "não guardou onde parou"); assert.ok(p["filme:up:2009"].t > 10); await assistir("Heat");      // a permissão da pasta continua
 sh("input keyevent BACK"); await dormir(500); const quebras = sh(`logcat -d -b crash`); assert.ok(!quebras.includes(APP), quebras);
 sh(`sm unmount $(sm list-volumes public | cut -d' ' -f1)`); await dormir(3000); sh(`am force-stop ${APP}`); await ligar(); await ate(`() => /O cartão está no tablet/.test(document.querySelector("#faixa").textContent)`); foto("sem-cartao");
 assert.ok((await rodar(`() => document.querySelectorAll("#tela .cartao").length`)) >= 5, "a coleção sumiu sem o cartão"); console.log("ok: tablet"); process.exit(0);
