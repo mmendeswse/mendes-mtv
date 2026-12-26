@@ -77,7 +77,7 @@ export async function tocar(v, { doInicio = false } = {}) {
   try {
     const f = await bib.arquivo(v.arquivo.caminho);
     if (a !== eu) return;
-    if (pc) { $(".girando", p).hidden = false; const i = await pc.video(v.arquivo.caminho).catch(() => pc.video(v.arquivo.caminho)).catch(() => null); if (a !== eu) return; conhecer(eu, i); }
+    if (pc) { $(".girando", p).hidden = false; const ver = () => pc.video(v.arquivo.caminho).catch(() => null), i = (await ver()) || (await ver()); if (a !== eu) return; conhecer(eu, i); }
     else { const l = await lerAudios(f); if (a !== eu) return; if (l.length) { eu.arquivo = f; Object.assign(eu, faixasDeSom(v, { audios: l })); if (!comum(eu.audio) && !escolhido(v)) eu.audio = eu.audios.find(comum) || eu.audio; audioNaTela(); } }
     const t = progresso[v.chave]?.t || 0;
     if (eu.info && !tocaDireto(eu)) ligar(eu, {}, !doInicio && t > 5 && t < (eu.info.dur || Infinity) - 20 ? t : 0);
