@@ -41,7 +41,6 @@ import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.videolan.libvlc.util.VLCVideoLayout;
 
 /** MENDES MTV para tablet: a mesma página do site, levada dentro do aplicativo, com o vídeo do VLC por trás dela. */
 public class Principal extends Activity {
@@ -57,7 +56,7 @@ public class Principal extends Activity {
         String p = guardado.getString("pasta", null); if (p != null) arq.usar(Uri.parse(p));
         if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         FrameLayout tudo = new FrameLayout(this); tudo.setBackgroundColor(Color.BLACK);
-        VLCVideoLayout quadro = new VLCVideoLayout(this); quadro.setVisibility(View.GONE); tudo.addView(quadro, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout quadro = new FrameLayout(this); quadro.setVisibility(View.GONE); tudo.addView(quadro, new FrameLayout.LayoutParams(-1, -1));
         web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT); web.setOverScrollMode(View.OVER_SCROLL_NEVER); tudo.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(tudo); telaToda();
         toca = new Tocador(this, arq, quadro, (x) -> rodar("mendesVLC(" + x + ")"));
@@ -91,6 +90,7 @@ public class Principal extends Activity {
                         case "listar": if (!arq.tem()) recusar(id, "sem pasta"); else responder(id, arq.listar()); break;
                         case "info": responder(id, arq.info(a.getString(0))); break;
                         case "foto": responder(id, toca.foto(a.getString(0), a.getInt(1))); break;
+                        case "escolhida": { String nome = guardado.getString("escolhida", null); if (nome != null) guardado.edit().remove("escolhida").apply(); responder(id, nome); break; }
                         case "escolher": runOnUiThread(() -> escolher(id)); break;
                         case "salvar": { String nome = a.getString(0), texto = a.getString(1); runOnUiThread(() -> salvar(id, nome, texto)); break; }
                         case "numeros": runOnUiThread(() -> { try { responder(id, toca.numeros()); } catch (JSONException e) { recusar(id, "erro"); } }); break;
@@ -122,7 +122,7 @@ public class Principal extends Activity {
     @Override protected void onActivityResult(int q, int r, Intent d) {
         super.onActivityResult(q, r, d); Uri u = r == RESULT_OK && d != null ? d.getData() : null;
         if (q == ARQUIVO) { if (campo != null) campo.onReceiveValue(u == null ? null : new Uri[] { u }); campo = null; return; }
-        int id = pedindo; pedindo = -1; if (id < 0) return;
+        int id = pedindo; pedindo = -1; if (id < 0 && q != PASTA) return;
         if (q == SALVAR) {
             String t = paraSalvar; paraSalvar = null; if (u == null) { responder(id, false); return; }
             linhas.execute(() -> { try (OutputStream s = getContentResolver().openOutputStream(u)) { s.write(t.getBytes(StandardCharsets.UTF_8)); responder(id, true); } catch (IOException | RuntimeException e) { recusar(id, "gravar"); } });
@@ -131,7 +131,9 @@ public class Principal extends Activity {
             if (!Arquivos.serve(u)) { recusar(id, "lugar"); return; }
             try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException e) { Log.w("MTV", e); }
             for (UriPermission p : getContentResolver().getPersistedUriPermissions()) if (!p.getUri().equals(u)) try { getContentResolver().releasePersistableUriPermission(p.getUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException e) { Log.w("MTV", e); }
-            arq.usar(u); guardado.edit().putString("pasta", u.toString()).apply();
+            arq.usar(u); SharedPreferences.Editor e1 = guardado.edit().putString("pasta", u.toString());
+            if (id < 0) e1.putString("escolhida", Arquivos.nomeDe(u));       // o Android fechou o aplicativo com o seletor aberto: a página nova pergunta quando abrir
+            e1.apply();
             try { responder(id, new JSONObject().put("nome", Arquivos.nomeDe(u))); } catch (JSONException e) { recusar(id, "erro"); }
         }
     }
