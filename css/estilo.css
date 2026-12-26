@@ -115,7 +115,8 @@ a:hover > .tocar, a:hover .tocar { background: var(--vermelho); border-color: tr
 .seta:hover { background: #fff; color: #111; }
 @media (hover: none) { .seta { display: none; } }
 
-.capa > img.borrado, .pv-tela > a > img.borrado { filter: blur(18px) brightness(.6); transform: scale(1.2); } .capa > img.inteiro { position: absolute; inset: 0; } .capa > img.inteiro, .pv-tela > a > img.inteiro { object-fit: contain; }
+.marca { position: absolute; left: 3%; top: 50%; width: 39%; aspect-ratio: 1; transform: translateY(-50%); border-radius: 50%; overflow: hidden; -webkit-mask: radial-gradient(closest-side, #000 90%, transparent); mask: radial-gradient(closest-side, #000 90%, transparent); }
+.capa .marca img, .marca img { position: absolute; left: -29.4%; top: -152.5%; width: 168.75%; max-width: none; height: auto; aspect-ratio: 27/40; }     /* o logo redondo, embaixo no pôster */
 
 /* ---------- prévia ---------- */
 #previa { position: absolute; z-index: 15; width: min(400px, calc(100vw - 24px)); border-radius: 16px; overflow: hidden; background: #17171d; box-shadow: 0 0 0 1px var(--linha), 0 28px 70px rgb(0 0 0 / .75); animation: crescer .2s cubic-bezier(.2, .8, .3, 1); }

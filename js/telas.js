@@ -33,8 +33,8 @@ export function cartao(it, tirar = "") {
 /** "1h 32min restantes", a duração de quem ainda não começou, ou "". */
 const falta = (v) => { const f = bib.fracao(v), d = bib.tamanho(v); return !d ? "" : f > 0 && f < 1 ? duracao(Math.max(1, Math.round((d * (1 - f)) / 60))) + " restantes" : duracao(Math.max(1, Math.round(d / 60))); };
 const codigoDe = (v) => v.sub.replace(":", " ");
-/** A imagem de um quadro deitado com o nome do título; um pôster aparece inteiro, sobre ele mesmo desfocado. */
-const arte = (it, img, tag) => { const q = it.quadro, u = q && imagem(q.c, q.pe ? "w500" : "w1280"); return !q ? [foto(img), nomeGrande(it, tag)] : [q.pe ? foto(u, "", 'class="borrado"') + foto(u, it.titulo, 'class="inteiro"') : foto(u, it.titulo), ""]; };
+/** A imagem de um quadro deitado e o nome do título sobre ela. */
+const arte = (it, img, tag) => { const q = it.quadro; return !q ? [foto(img), nomeGrande(it, tag)] : [foto(imagem(q.c, "w1280"), it.titulo) + (q.marca ? `<span class="marca">${foto(imagem(q.marca, "w500"))}</span>` : ""), ""]; };
 /** Quadro deitado de "Continuar assistindo": o clique já toca. */
 function cartaoLargo({ item: it, video: v }, tirar) {
   const img = fundoDe(it) || fotoDe(v);
