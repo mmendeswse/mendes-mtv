@@ -29,15 +29,28 @@ jobs:
         run: |
           $i = Start-Process -FilePath computador/dist/MENDES-MTV-Instalador.exe -ArgumentList '/S' -PassThru -Wait
           if ($i.ExitCode -ne 0) { throw "instalador: $($i.ExitCode)" }
-          $exe = Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/MENDES MTV.exe'
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/Mendes MTV.exe'
           if (-not (Test-Path $exe)) { throw 'não instalou' }
           node computador/testar.mjs "$exe"
           if ($LASTEXITCODE -ne 0) { throw 'o programa não abriu' }
+      - name: Atualiza por cima da 1.3.0 e confere o nome nos atalhos
+        shell: pwsh
+        run: |
+          function instalar($f) { $i = Start-Process -FilePath $f -ArgumentList '/S' -PassThru -Wait; if ($i.ExitCode -ne 0) { throw "instalador: $($i.ExitCode)" } }
+          function nomes { Get-ChildItem ([Environment]::GetFolderPath('Desktop')), ([Environment]::GetFolderPath('Programs')), (Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv') -File | Where-Object Name -like 'mendes mtv.*' | ForEach-Object Name }
+          $u = Start-Process -FilePath (Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/Uninstall Mendes MTV.exe') -ArgumentList '/S' -PassThru -Wait; Start-Sleep 8
+          Invoke-WebRequest 'https://github.com/mmendeswse/mendes-mtv/releases/download/v1.3.0/MENDES-MTV-Instalador.exe' -OutFile "$env:RUNNER_TEMP/antigo.exe"
+          instalar "$env:RUNNER_TEMP/antigo.exe"; $a = @(nomes); "antes: $a"
+          if (@($a | Where-Object { $_ -clike 'MENDES MTV.*' }).Count -ne 3) { throw 'a versão antiga não ficou como esperado' }
+          instalar 'computador/dist/MENDES-MTV-Instalador.exe'; $d = @(nomes); "depois: $d"
+          if (@($d | Where-Object { $_ -clike 'Mendes MTV.*' }).Count -ne 3) { throw 'o nome antigo ficou' }
+          $n = (Get-ItemProperty 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/*' | Where-Object DisplayName -like 'mendes mtv*').DisplayName; "aplicativos instalados: $n"
+          if (@($n).Count -ne 1 -or $n -cnotlike 'Mendes MTV*') { throw 'nome errado na lista do Windows' }
       - name: Toca AVI, H.265 e som AC-3 dentro do programa
         shell: pwsh
         timeout-minutes: 8
         run: |
-          node computador/testar-video.mjs (Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/MENDES MTV.exe')
+          node computador/testar-video.mjs (Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/Mendes MTV.exe')
           if ($LASTEXITCODE -ne 0) { throw 'o vídeo não tocou' }
       - name: Roda de um HD que muda de letra e copia para o computador
         shell: pwsh
@@ -46,7 +59,7 @@ jobs:
           "create vdisk file=$env:RUNNER_TEMP\hd.vhdx maximum=4000 type=expandable","select vdisk file=$env:RUNNER_TEMP\hd.vhdx","attach vdisk","create partition primary","format fs=exfat quick label=HD","assign letter=X" | Set-Content -Encoding ascii "$env:RUNNER_TEMP\hd.txt"
           diskpart /s "$env:RUNNER_TEMP\hd.txt"
           if (-not (Test-Path 'X:\')) { throw 'sem disco de teste' }
-          node computador/testar-hd.mjs (Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/MENDES MTV.exe') X Y
+          node computador/testar-hd.mjs (Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/Mendes MTV.exe') X Y
           if ($LASTEXITCODE -ne 0) { throw 'falhou no HD' }
       - uses: actions/upload-artifact@v4
         with: { name: MENDES-MTV-Instalador, path: computador/dist/MENDES-MTV-Instalador.exe, if-no-files-found: error }
@@ -68,6 +81,7 @@ jobs:
         run: |
           apk=tablet/app/build/outputs/apk/release/app-release-unsigned.apk; v=$(node -p "require('./computador/package.json').version"); ls -l "$apk"
           unzip -p "$apk" assets/site/js/util.js | grep -q "VERSAO = \"$v\""
+          "$(ls -d "$ANDROID_HOME"/build-tools/3* | sort -V | tail -1)/aapt2" dump badging "$apk" | grep "^application-label:'Mendes MTV'"
           for l in arm64-v8a armeabi-v7a; do unzip -l "$apk" | grep -q "lib/$l/libvlc.so"; done
           for f in $(git ls-files js css dados assets index.html sw.js); do unzip -p "$apk" "assets/site/$f" | cmp - "$f"; done
       - name: Prepara o tablet simulado e os vídeos de teste
