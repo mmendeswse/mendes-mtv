@@ -73,4 +73,9 @@ async function passarDados(de, para, servir, aoAndar) {
     b.webContents.session.flushStorageData(); await new Promise((ok) => setTimeout(ok, 1000));
   } finally { if (ouvir) ipcMain.off("mudanca-andou", ouvir); for (const j of janelas) if (!j.isDestroyed()) j.destroy(); }
 }
-module.exports = { PASTA, DADOS, acharPasta, copiar, midias, doPrograma, passarDados, existe };
+/** FAT32 não guarda arquivo de 4 GB ou mais: experimenta antes, para não descobrir depois de uma hora copiando. */
+async function aceitaGrande(dir) {
+  const p = path.join(dir, "teste.mendes-parte"); await fs.promises.mkdir(dir, { recursive: true });
+  try { await fs.promises.writeFile(p, ""); await fs.promises.truncate(p, 2 ** 32 + 1); return true; } catch { return false; } finally { await fs.promises.unlink(p).catch(() => {}); }
+}
+module.exports = { aceitaGrande, livre, PASTA, DADOS, acharPasta, copiar, midias, doPrograma, passarDados, existe };

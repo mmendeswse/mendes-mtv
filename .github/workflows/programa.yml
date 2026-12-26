@@ -1,8 +1,8 @@
-# Monta o instalador do Windows. No PR, só confere; na main, publica em Releases quando a versão de computador/package.json é nova.
-name: Programa para Windows
+# Monta o instalador do Windows e o aplicativo do tablet Android. No PR, só confere; na main, publica os dois em Releases quando a versão de computador/package.json é nova.
+name: Programa para Windows e tablet
 on:
   pull_request:
-    paths: ["computador/**", "js/**", "css/**", "index.html", "sw.js", ".github/workflows/programa.yml"]
+    paths: ["computador/**", "tablet/**", "js/**", "css/**", "index.html", "sw.js", ".github/workflows/programa.yml"]
   push:
     branches: [main]
 permissions:
@@ -10,8 +10,6 @@ permissions:
 jobs:
   instalador:
     runs-on: windows-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -52,11 +50,93 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'falhou no HD' }
       - uses: actions/upload-artifact@v4
         with: { name: MENDES-MTV-Instalador, path: computador/dist/MENDES-MTV-Instalador.exe, if-no-files-found: error }
-      - name: Publica a versão nova
-        if: github.event_name == 'push'
-        shell: bash
-        env: { GH_TOKEN: "${{ github.token }}" }
+
+  tablet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - run: gradle --no-daemon assembleDebug assembleRelease
+        working-directory: tablet
+      - name: Confere o que foi dentro do aplicativo
         run: |
-          v="v$(node -p "require('./computador/package.json').version")"
-          if gh release view "$v" >/dev/null 2>&1; then echo "$v já existe"; exit 0; fi
-          gh release create "$v" computador/dist/MENDES-MTV-Instalador.exe --target "$GITHUB_SHA" --title "MENDES MTV $v para Windows" --notes "Baixe o MENDES-MTV-Instalador.exe e dê dois cliques. Se o Windows avisar que não conhece o programa, escolha Mais informações e Executar assim mesmo."
+          apk=tablet/app/build/outputs/apk/release/app-release-unsigned.apk; v=$(node -p "require('./computador/package.json').version"); ls -l "$apk"
+          unzip -p "$apk" assets/site/js/util.js | grep -q "VERSAO = \"$v\""
+          for l in arm64-v8a armeabi-v7a; do unzip -l "$apk" | grep -q "lib/$l/libvlc.so"; done
+          for f in $(git ls-files js css dados assets index.html sw.js); do unzip -p "$apk" "assets/site/$f" | cmp - "$f"; done
+      - name: Prepara o tablet simulado e os vídeos de teste
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg genisoimage
+      - name: Usa o aplicativo de verdade, com cartão e sem internet
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          sdcard-path-or-size: 1024M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node tablet/testar.mjs tablet/app/build/outputs/apk/debug/app-debug.apk
+      - name: Miniatura das telas
+        if: always()
+        run: |
+          ls tablet/telas && ffmpeg -v error -framerate 1 -pattern_type glob -i 'tablet/telas/*.png' -vf "scale=560:-1,tile=4x7:padding=6" -frames:v 1 -q:v 7 m.jpg && echo INICIO && base64 -w 200 m.jpg && echo FINAL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: telas-do-tablet, path: tablet/telas, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: MENDES-MTV-Tablet-sem-assinatura, path: tablet/app/build/outputs/apk/release/app-release-unsigned.apk, if-no-files-found: error }
+
+  publicar:
+    if: github.event_name == 'push'
+    needs: [instalador, tablet]
+    runs-on: ubuntu-latest
+    concurrency: publicar
+    permissions:
+      contents: write
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: A versão é nova?
+        id: versao
+        run: |
+          v="v$(node -p "require('./computador/package.json').version")"; echo "v=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "$v" >/dev/null 2>&1; then echo "$v já existe"; else echo "nova=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.versao.outputs.nova
+        with: { merge-multiple: true, path: pronto }
+      # O Android só instala uma versão por cima da outra se as duas tiverem a mesma assinatura. A chave é criada uma vez e fica num rascunho
+      # de Release, que só quem administra o repositório vê. Não apague o rascunho.
+      - name: Assina o aplicativo do tablet
+        if: steps.versao.outputs.nova
+        run: |
+          nome="Chave do aplicativo do tablet (não apagar)"; senha=mendes-mtv; umask 077
+          gh api "repos/$GH_REPO/releases?per_page=100" > lista.json
+          id=$(jq -r --arg n "$nome" '[.[] | select(.draft and .name == $n) | .assets[] | select(.name == "chave.p12") | .id][0] // empty' lista.json)
+          if [ -n "$id" ]; then gh api -H "Accept: application/octet-stream" "repos/$GH_REPO/releases/assets/$id" > chave.p12
+          elif jq -e 'any(.[]; (.draft | not) and any(.assets[]; .name == "MENDES-MTV-Tablet.apk"))' lista.json >/dev/null; then
+            echo "::error::A chave de assinatura sumiu, e já existe aplicativo publicado com ela. Publicar com outra impediria a atualização nos tablets."; exit 1
+          else
+            keytool -genkeypair -storetype PKCS12 -keystore chave.p12 -storepass "$senha" -alias mendes -keyalg RSA -keysize 3072 -validity 18250 -dname "CN=MENDES MTV"
+            gh release create chave-do-tablet chave.p12 --draft --title "$nome" --notes "Assina o aplicativo do tablet. Sem ela, as próximas versões não instalam por cima da que já está no tablet. Deixe este rascunho aqui, sem publicar."
+          fi
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/3[4-9]* | sort -V | tail -1)
+          "$bt/zipalign" -p 4 pronto/app-release-unsigned.apk alinhado.apk
+          "$bt/apksigner" sign --ks chave.p12 --ks-type PKCS12 --ks-key-alias mendes --ks-pass "pass:$senha" --out pronto/MENDES-MTV-Tablet.apk alinhado.apk
+          "$bt/apksigner" verify --print-certs pronto/MENDES-MTV-Tablet.apk; rm chave.p12
+      - name: Publica a versão nova
+        if: steps.versao.outputs.nova
+        env: { V: "${{ steps.versao.outputs.v }}" }
+        run: |
+          gh release create "$V" pronto/MENDES-MTV-Instalador.exe pronto/MENDES-MTV-Tablet.apk --target "$GITHUB_SHA" --title "MENDES MTV $V para Windows e tablet Android" --notes "**Windows:** baixe o MENDES-MTV-Instalador.exe e dê dois cliques. Se o Windows avisar que não conhece o programa, escolha Mais informações e Executar assim mesmo.
+
+          **Tablet Android:** abra o MENDES-MTV-Tablet.apk no tablet. Se ele pedir, permita instalar aplicativos desta fonte. O cartão é preparado no programa do Windows: Ajustes, HD e computador, Levar para o tablet."

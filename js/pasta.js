@@ -1,7 +1,7 @@
 /* O único lugar que fala com o disco. Só leitura: o site nunca pede permissão para gravar. O programa de computador entra por aqui também (pc). */
 import { EH_VIDEO, EH_LEGENDA, pastaIgnorada, arquivoIgnorado, juntarDVD } from "./nomes.js";
 
-/** O programa de computador (pasta computador/) lê o HD por aqui; no navegador é undefined. */
+/** O programa de computador (pasta computador/) e o aplicativo do tablet (pasta tablet/, com pc.tablet) leem os vídeos por aqui; no navegador é undefined. */
 export const pc = globalThis.mendes;
 
 /** Chrome e Edge: a pasta fica guardada entre as visitas. */
@@ -72,6 +72,7 @@ export async function varrer(raiz, aoAndar = () => {}) {
 
 /** No programa, o vídeo vem pelo endereço "midia/…" (computador/arquivos.cjs); este objeto imita o que se usa de um File. */
 async function doHD(caminho) {
+  if (pc.tablet) { const i = await pc.info(caminho); if (!i) throw new DOMException("", "NotFoundError"); return { size: i.tamanho, lastModified: i.data, arrayBuffer: () => pc.trecho(caminho, 0), slice: (a, b) => ({ arrayBuffer: () => pc.trecho(caminho, a, b) }) }; }
   const i = await pc.info(caminho); if (!i) throw new DOMException("", "NotFoundError");
   const url = "midia/" + caminho.split("/").map(encodeURIComponent).join("/"), ler = (h) => fetch(url, { headers: h }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
   return { url, size: i.tamanho, lastModified: i.data, arrayBuffer: () => ler({}), slice: (a, b) => ({ arrayBuffer: () => ler({ Range: `bytes=${a}-${b - 1}` }) }) };

@@ -37,6 +37,7 @@ function abrir(card, it, v) {
 
 async function tocar(eu) {
   if (eu.video) return;
+  if (pc?.tablet) return eu.el.classList.add("sem");       // no tablet a prévia, que só aparece com um mouse, mostra só a imagem
   const { v, el } = eu, video = eu.video = document.createElement("video"), ainda = () => a === eu;
   let modos = [], modo = "";
   const semVideo = () => { if (!ainda()) return; eu.conv?.fechar(); eu.conv = null; video.remove(); el.classList.remove("tocando", "pronta"); el.classList.add("sem"); };      // fica só a imagem

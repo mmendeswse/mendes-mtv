@@ -8,6 +8,7 @@ import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as perfis from "./perfis.js";
 import * as mudar from "./mudar.js";
+import * as tablet from "./tablet.js";
 import { I, guardarTudo, aoMudar } from "./imagens.js";
 import { Q, tirarQuadros, carregarQuadros, aoTirar } from "./quadros.js";
 const { B } = bib, tela = $("#tela");
@@ -152,16 +153,18 @@ async function trocar(soltos = false) {
     $("#ajustes").close?.(); aviso(`${plural(B.arquivos.length, "vídeo encontrado", "vídeos encontrados")} em “${B.nome}”.`);
     // programa novo no computador, HD que já tem o programa: traz os dados de lá
     if (novo && (await mudar.temNoHD())) { abrirAjustes(); if (await mudar.trazerDados()) return; }
-    if (!ajustes.chave) abrirAjustes("chave");
+    if (await tablet.conferirPacote()) return;
+    if (!ajustes.chave && !pasta.pc?.tablet) abrirAjustes("chave");
   } catch (e) {
     if (e.name === "AbortError") return;
+    if (e.message === "lugar") return aviso("Escolha uma pasta do cartão ou do próprio tablet.");
     aviso(e.message === "semvideos" ? "Não achei vídeos nessa pasta. Escolha a pasta que contém os filmes e as séries." : "Não consegui ler essa pasta. Tente de novo ou escolha outra.");
   }
   faixa(); desenhar({ manter: true });
 }
 async function atualizar(contar = false) {
   try {
-    const r = await bib.atualizar(); semHD = false;
+    const r = await bib.atualizar(); semHD = false; if (await tablet.conferirPacote()) return;
     if (contar && r) { aviso(r.novos ? plural(r.novos, "vídeo novo", "vídeos novos") + "." : "Tudo em dia: nenhum vídeo novo."); bib.completar({ tudo: true }); }
   } catch { semHD = true; }
   faixa();
@@ -173,10 +176,11 @@ async function faixa() {
   if (B.pasta && !B.varrendo) {
     const p = await bib.acesso(false).catch(() => "prompt");
     if (p !== "granted") h = `<span>O Chrome precisa da sua permissão para ler “${esc(B.nome)}”. Escolha “Permitir em todas as visitas” para não perguntar mais.</span><button class="mini" data-acao="liberar">Liberar a pasta</button>`;
-    else if (semHD) h = `<span>Não encontrei “${esc(B.nome)}”. O HD está conectado?</span><button class="mini" data-acao="liberar">Tentar de novo</button><button class="mini" data-acao="pasta">Trocar a pasta</button>`;
+    else if (semHD) h = `<span>Não encontrei “${esc(B.nome)}”. ${pasta.pc?.tablet ? "O cartão está no tablet?" : "O HD está conectado?"}</span><button class="mini" data-acao="liberar">Tentar de novo</button><button class="mini" data-acao="pasta">Trocar a pasta</button>`;
   }
   if (!h && B.itens.length && B.parou === "chave") h = `<span>O TMDB recusou a sua chave.</span><button class="mini" data-acao="chave">Conferir a chave</button>`;
-  if (!h && B.itens.length && !ajustes.chave) h = `<span>Faltam as capas e as sinopses: elas vêm com a sua chave do TMDB.</span><button class="mini" data-acao="chave">Colocar a chave</button>`;
+  if (!h && B.itens.length && !ajustes.chave && pasta.pc?.tablet) h = B.itens.some((x) => x.ficha) ? "" : "<span>Este cartão não tem as capas. No programa do Windows, use “Levar para o tablet”, em Ajustes.</span>";
+  else if (!h && B.itens.length && !ajustes.chave) h = `<span>Faltam as capas e as sinopses: elas vêm com a sua chave do TMDB.</span><button class="mini" data-acao="chave">Colocar a chave</button>`;
   f.innerHTML = h; f.hidden = !h;
 }
 
@@ -218,7 +222,8 @@ function instalacao() {
   if (pasta.pc) return "";
   if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "";
   const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o MENDES MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>${pasta.temVLC() ? `<section><h3>Programa para Windows</h3><p>É este mesmo site instalado no computador. Ele toca o que o navegador não toca, como AVI, DVD, ISO, som AC-3 e DTS, e deixa escolher o áudio.</p><div class="acoes"><a class="botao" href="https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe">Baixar o instalador</a></div><p class="ajuda">Para levar perfis, lista e onde parou, baixe o backup aqui e restaure lá. No programa, cole a chave do TMDB uma vez.</p></section>` : ""}`;
+  if (/Android/.test(navigator.userAgent)) return tablet.convite;
+  return `<section><h3>Instalar como aplicativo</h3>${convite ? `<button class="botao" data-acao="instalar">Instalar o MENDES MTV</button>` : `<p>${apple ? "No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "No Chrome ou no Edge, use o ícone de instalar no fim da barra de endereço, ou o menu do navegador."}</p>`}<p class="ajuda">Ele ganha ícone próprio e abre sem internet.${apple ? " O aplicativo guarda os dados separado do Safari: cole a chave e escolha a pasta dentro dele." : ""}</p></section>${pasta.temVLC() ? `<section><h3>Programa para Windows</h3><p>É este mesmo site instalado no computador. Ele toca o que o navegador não toca, como AVI, DVD, ISO, som AC-3 e DTS, e deixa escolher o áudio.</p><div class="acoes"><a class="botao" href="https://github.com/mmendeswse/mendes-mtv/releases/latest/download/MENDES-MTV-Instalador.exe">Baixar o instalador</a></div><p class="ajuda">Para levar perfis, lista e onde parou, baixe o backup aqui e restaure lá. No programa, cole a chave do TMDB uma vez.</p></section>${tablet.convite}` : ""}`;
 }
 
 /* ---------- ajustes ---------- */
@@ -226,15 +231,15 @@ function abrirAjustes(foco) {
   const d = $("#ajustes"), op = (n, l) => `<span class="escolha" role="group">${l.map(([v, t]) => `<label><input type="radio" name="${n}" value="${v}" ${ajustes[n] === v ? "checked" : ""}><span>${t}</span></label>`).join("")}</span>`;
   d.innerHTML = `<header><h2>Ajustes</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo">
     <section><h3>Pasta dos vídeos</h3><p id="a-pasta"></p><div class="acoes"><button class="botao" data-acao="pasta">${icone("pasta")}${B.pasta ? "Trocar a pasta" : "Escolher a pasta"}</button>${pasta.suportado() ? "" : `<button class="botao" data-acao="arquivos">Escolher arquivos</button>`}${B.pasta && !B.pasta.mapa ? `<button class="botao" data-acao="atualizar">Procurar novidades</button>` : ""}</div>
-      <p class="ajuda">Mudou de HD ou de computador? Escolha a pasta no lugar novo. Capas, progresso e lista continuam valendo se os nomes forem os mesmos.</p></section>
-    ${mudar.secao()}
+      <p class="ajuda">${pasta.pc?.tablet ? "Trocou de cartão? Escolha a pasta de novo." : "Mudou de HD ou de computador? Escolha a pasta no lugar novo."} Capas, progresso e lista continuam valendo se os nomes forem os mesmos.</p></section>
+    ${mudar.secao()}${tablet.secao()}
     <section><h3><label for="a-chave">Chave do TMDB</label></h3><form id="f-chave"><input id="a-chave" type="password" value="${esc(ajustes.chave)}" autocomplete="off" spellcheck="false" placeholder="Cole aqui a chave da API"><button class="botao forte">Salvar</button></form><p id="a-resposta" role="status"></p>
-      <details class="ajuda" ${ajustes.chave ? "" : "open"}><summary>Onde pego a chave?</summary><ol>
+      <details class="ajuda" ${ajustes.chave || pasta.pc?.tablet ? "" : "open"}><summary>Onde pego a chave?</summary><ol>
         <li>Entre no <a href="https://www.themoviedb.org/login" target="_blank" rel="noopener">TMDB</a> ou <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">crie uma conta grátis</a> e confirme o e-mail.</li>
         <li>Abra a <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">página da API</a>. Se ainda não tiver chave, peça uma para uso pessoal e preencha o formulário.</li>
         <li>Copie a “Chave da API” (API Key), um código de 32 letras e números.</li>
         <li>Cole no campo acima e aperte Salvar. As capas começam a aparecer sozinhas.</li></ol></details>
-      <p class="ajuda">${pasta.pc ? "A chave fica só neste programa." : "A chave fica só neste navegador. Em outro computador, cole de novo."}</p></section>
+      <p class="ajuda">${pasta.pc?.tablet ? "Só é preciso para buscar, com internet, capas de títulos que não vieram no cartão. A chave fica só neste tablet." : pasta.pc ? "A chave fica só neste programa." : "A chave fica só neste navegador. Em outro computador, cole de novo."}</p></section>
     <section><h3>Idioma deste perfil</h3><p class="par"><span>Nomes</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p></section>
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
       ${pasta.pc ? `<p class="ajuda">Todos os formatos tocam dentro do programa. Quando o vídeo tem mais de um áudio, escolha qual ouvir no botão “Áudio”, no canto do vídeo. A escolha vale para a série toda.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
@@ -251,7 +256,7 @@ function estadoAjustes() {
   const falta = I.total - I.tem, ainda = plural(falta, "imagem", "imagens");
   $("#a-copia").textContent = !B.itens.length ? "Escolha a pasta para começar." : B.buscando ? "As imagens são guardadas depois das fichas." : I.baixando ? `Guardando imagens: ${I.tem} de ${I.total}. Deixe o site aberto até terminar.`
     : !I.total || !B.itens.some((x) => x.ficha) ? "As capas e as sinopses ainda não foram buscadas. Cole a chave do TMDB e deixe o site buscar uma vez, com internet." : !falta ? `Tudo guardado: ${plural(I.total, "imagem", "imagens")}. ${Q.tirando && Q.total ? `Tirando fotos dos vídeos sem imagem: ${Q.feito} de ${Q.total}.` : "Pode usar sem internet."}`
-    : I.parou === "espaco" ? `Faltou espaço no aparelho para ${ainda}. Libere espaço e abra o site de novo.` : `Falta guardar ${ainda}. Continua sozinho quando houver internet.`;
+    : I.parou === "espaco" ? `Faltou espaço no aparelho para ${ainda}. Libere espaço e abra de novo.` : !ajustes.chave && pasta.pc?.tablet ? `${plural(I.tem, "imagem guardada", "imagens guardadas")}. Pode usar sem internet.` : `Falta guardar ${ainda}. Continua sozinho quando houver internet.`;
   mudar.mostrar();
   $("#a-pasta").textContent = B.varrendo ? "Lendo a pasta…" : !B.itens.length ? "Nenhuma pasta escolhida." : `“${B.nome}”: ${plural(B.itens.length - s, "filme", "filmes")} e ${plural(s, "série", "séries")}, ${plural(B.arquivos.length, "vídeo", "vídeos")}.${B.buscando ? ` Buscando fichas: ${B.buscando.feito} de ${B.buscando.total}.` : ajustes.chave && sem ? ` ${plural(sem, "título", "títulos")} sem ficha.` : ""}`;
 }
@@ -297,7 +302,7 @@ function corrigir(it) {
   let todas = [], meu = v.logo.startsWith("data:") ? v.logo : "";
   const logos = () => {
     const l = [...new Set([it.automatico.logo, meu, v.logo !== "nenhum" && v.logo, ...(f?.logos || []).map((x) => x.c)].filter(Boolean))].slice(0, 24), atual = v.logo || it.automatico.logo || "nenhum";
-    $(".c-logos", d).innerHTML = l.map((c, i) => `<button type="button" data-logo="${esc(c)}" aria-label="Logo ${i + 1}" aria-pressed="${c === atual}"><img src="${esc(tmdb.imagem(c, "w500"))}" alt="" loading="lazy"></button>`).join("") + `<button type="button" data-logo="nenhum" aria-pressed="${atual === "nenhum"}">Nome escrito</button><button type="button" data-meu>${icone("pasta")}Imagem do computador…</button>`;
+    $(".c-logos", d).innerHTML = l.map((c, i) => `<button type="button" data-logo="${esc(c)}" aria-label="Logo ${i + 1}" aria-pressed="${c === atual}"><img src="${esc(tmdb.imagem(c, "w500"))}" alt="" loading="lazy"></button>`).join("") + `<button type="button" data-logo="nenhum" aria-pressed="${atual === "nenhum"}">Nome escrito</button><button type="button" data-meu>${icone("pasta")}${pasta.pc?.tablet ? "Imagem do tablet…" : "Imagem do computador…"}</button>`;
   };
   logos();
   const capas = (l) => {

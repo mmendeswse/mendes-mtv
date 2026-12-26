@@ -1,0 +1,43 @@
+plugins { id "com.android.application" }
+
+def raiz = rootProject.projectDir.parentFile
+def versao = new groovy.json.JsonSlurper().parse(new File(raiz, "computador/package.json")).version      // a mesma do programa para Windows
+def (a, b, c) = versao.tokenize(".")*.toInteger()
+
+android {
+    namespace "io.github.mmendeswse.mendesmtv"
+    compileSdk 35
+    defaultConfig {
+        applicationId "io.github.mmendeswse.mendesmtv"
+        minSdk 26
+        targetSdk 34
+        versionCode a * 10000 + b * 100 + c
+        versionName versao
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        release { minifyEnabled false; ndk { abiFilters "arm64-v8a", "armeabi-v7a" } }
+        debug { ndk { abiFilters "x86_64" } }                  // só para o tablet simulado dos testes
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    packagingOptions { jniLibs { useLegacyPackaging true } }   // comprime o VLC dentro do APK
+    lint { checkReleaseBuilds false }
+}
+dependencies { implementation "org.videolan.android:libvlc-all:3.6.5" }
+
+// O aplicativo leva dentro dele uma cópia do site, igual ao programa para Windows
+abstract class CopiarSite extends DefaultTask {
+    @InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ConfigurableFileCollection getArquivos()
+    @Internal abstract DirectoryProperty getRaiz()
+    @OutputDirectory abstract DirectoryProperty getSaida()
+    @Inject abstract FileSystemOperations getFs()
+    @TaskAction void copiar() {
+        fs.sync { it.from(raiz) { include "index.html", "sw.js", "manifest.json", "favicon.svg", "apple-touch-icon.png", "css/**", "js/**", "dados/**", "assets/**" }; it.into(saida.get().dir("site")) }
+    }
+}
+def base = raiz
+def site = tasks.register("copiarSite", CopiarSite) {
+    arquivos.from(["index.html", "sw.js", "manifest.json", "favicon.svg", "apple-touch-icon.png", "css", "js", "dados", "assets"].collect { new File(base, it) })
+    getRaiz().set(base)
+}
+androidComponents { onVariants(selector().all()) { v -> v.sources.assets.addGeneratedSourceDirectory(site) { it.saida } } }
