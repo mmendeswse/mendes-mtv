@@ -36,6 +36,7 @@ export const salvarPerfis = () => salvar("perfis", perfis);
 export const ajustes = { ...lerLS("ajustes", { chave: "", caminho: "" }) };
 export const progresso = {}, lista = {};
 export const correcoes = lerLS("correcoes", {});     // grupo → título certo no TMDB: "serie:31581" (ou só o número, nos antigos)
+export const visuais = lerLS("visuais", {});         // grupo → { titulo, poster }: o nome e a capa que a pessoa escolheu
 
 // os objetos são os mesmos a vida toda; ao trocar de perfil, muda só o conteúdo
 const encher = (alvo, novo) => { for (const k of Object.keys(alvo)) delete alvo[k]; Object.assign(alvo, novo); };
@@ -59,9 +60,10 @@ export const salvarAjustes = () => { salvar("ajustes", { chave: ajustes.chave, c
 export const salvarProgresso = () => salvar("progresso" + sufixo(perfis.atual), progresso);
 export const salvarLista = () => salvar("lista" + sufixo(perfis.atual), lista);
 export const salvarCorrecoes = () => salvar("correcoes", correcoes);
+export const salvarVisuais = () => salvar("visuais", visuais);
 
 export function exportar() {                          // a chave do TMDB não vai no arquivo
-  return JSON.stringify({ app: "mendes-mtv", versao: 2, data: new Date().toISOString(), caminho: ajustes.caminho, correcoes,
+  return JSON.stringify({ app: "mendes-mtv", versao: 2, data: new Date().toISOString(), caminho: ajustes.caminho, correcoes, visuais,
     perfis: perfis.todos.map(({ id, nome, avatar }) => ({ nome, avatar, gostos: lerGostos(id), progresso: lerLS("progresso" + sufixo(id), {}), lista: lerLS("lista" + sufixo(id), {}) })) }, null, 1);
 }
 const objeto = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
@@ -98,6 +100,11 @@ export function importar(texto) {
     if (p) juntar(p.id, x);
   }
   for (const [k, v] of Object.entries(objeto(d.correcoes))) if (/^((filme|serie):)?\d+$/.test(v)) correcoes[k] = v;
-  salvarCorrecoes(); salvar("ajustes", { chave: ajustes.chave, caminho: ajustes.caminho });
+  for (const [k, v] of Object.entries(objeto(d.visuais))) {
+    const x = {}; if (typeof v?.titulo === "string" && v.titulo) x.titulo = v.titulo.slice(0, 120);
+    if (typeof v?.poster === "string" && /^\/[\w-]+\.(jpg|jpeg|png|webp)$/i.test(v.poster)) x.poster = v.poster;
+    if (x.titulo || x.poster) visuais[k] = x;
+  }
+  salvarCorrecoes(); salvarVisuais(); salvar("ajustes", { chave: ajustes.chave, caminho: ajustes.caminho });
   usarPerfil(perfis.atual);
 }

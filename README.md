@@ -86,7 +86,7 @@ nome dos títulos, não o endereço no disco. Para outro computador, baixe o bac
 | Legendas | `Filme.pt-BR.srt` ao lado do vídeo ou na pasta `Subs` (.srt, .vtt, .ass) |
 
 Se o nome não existir entre os filmes, o site procura entre as séries, e vice-versa. Quando a ficha vier errada, abra o
-título e use **Corrigir título**. Um `{tmdb-603}` no nome também resolve.
+título e use **Corrigir título**, que também troca só o nome mostrado e a capa. Um `{tmdb-603}` no nome também resolve.
 
 ## Formatos
 

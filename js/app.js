@@ -261,24 +261,57 @@ $$("dialog:not(#quem)").forEach((d) => d.addEventListener("click", (e) => { if (
 
 /* ---------- corrigir título ---------- */
 function corrigir(it) {
-  if (!ajustes.chave) { aviso("Coloque sua chave do TMDB primeiro."); return abrirAjustes("chave"); }
-  const d = $("#corrigir");
-  d.innerHTML = `<header><h2>Qual é o título certo?</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo"><form><input type="search" value="${esc(it.info.titulo)}" aria-label="Nome no TMDB"><button class="botao forte">Procurar</button></form><div class="achados" role="status"></div></div>`;
+  const f = it.ficha, d = $("#corrigir"), v = { titulo: it.titulo, poster: it.poster };
+  const nomes = f ? [["Português", f.pt.titulo, f.pt.poster], ["Inglês", f.en.titulo, f.en.poster], ["Original", f.original, ""]].filter((x, i, l) => x[1] && l.findIndex((y) => y[1] === x[1]) === i) : [];
+  d.innerHTML = `<header><h2>Corrigir título</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo">
+    <form id="c-visual"><h3><label for="c-nome">Nome e capa</label></h3><input id="c-nome" maxlength="120" autocomplete="off" value="${esc(it.titulo)}" placeholder="${esc(it.automatico.titulo)}">
+      ${nomes.length ? `<div class="c-nomes">${nomes.map(([l, t, p]) => `<button type="button" class="botao" data-nome="${esc(t)}" data-poster="${esc(p)}"><small>${l}</small>${esc(t)}</button>`).join("")}</div>` : ""}
+      ${f ? '<div class="c-capas" role="group" aria-label="Capas"></div><p class="ajuda" id="c-aviso" role="status"></p>' : ""}
+      <div class="acoes"><button class="botao forte">Salvar</button>${it.visual.titulo || it.visual.poster ? '<button type="button" class="botao" data-auto>Voltar ao automático</button>' : ""}</div></form>
+    <section><h3>Não é este título?</h3>${ajustes.chave ? `<form id="c-busca"><input type="search" value="${esc(it.info.titulo)}" aria-label="Nome no TMDB"><button class="botao">Procurar</button></form><div class="achados" role="status"></div>` : '<p>Para procurar outro, coloque sua chave do TMDB nos ajustes.</p>'}</section></div>`;
+  const nome = $("#c-nome", d), marcar = () => {
+    $$("[data-capa]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.capa === v.poster)); $$("[data-nome]", d).forEach((b) => b.setAttribute("aria-pressed", b.dataset.nome === v.titulo));
+  };
+  let todas = [];
+  const capas = (l) => {
+    if (!f) return; todas = [...new Set([it.poster, f.pt.poster, f.en.poster, ...todas, ...l].filter(Boolean))];
+    // as fichas guardam a w500, que aparece sem internet; as outras vêm menores
+    const tem = [it.poster, f.pt.poster, f.en.poster]; $(".c-capas", d).innerHTML = todas.map((p, i) => `<button type="button" data-capa="${esc(p)}" aria-label="Capa ${i + 1}"><img src="${esc(tmdb.imagem(p, tem.includes(p) ? "w500" : "w185"))}" alt="" loading="lazy"></button>`).join(""); marcar();
+  };
+  const salvar = (x) => {
+    const n = bib.mudarVisual(it, x); if (!n) return aviso("Não há espaço no navegador para guardar.");
+    d.close(); desenhar({ manter: true }); aviso(x.titulo ? "Nome e capa guardados." : "Nome e capa automáticos de novo.");
+  };
+  nome.oninput = () => { v.titulo = nome.value.trim(); marcar(); };
+  $("#c-visual", d).onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.capa) v.poster = b.dataset.capa;
+    else if (b.dataset.nome) { nome.value = v.titulo = b.dataset.nome; if (b.dataset.poster) v.poster = b.dataset.poster; }
+    else if ("auto" in b.dataset) return salvar({});
+    marcar();
+  };
+  $("#c-visual", d).onsubmit = (e) => { e.preventDefault(); salvar({ ...v, titulo: v.titulo || it.automatico.titulo }); };
+  capas([]);
+  if (f && ajustes.chave) { $("#c-aviso", d).textContent = "Buscando mais capas…"; tmdb.capas(it.tipo, f.id, f.idioma).then((l) => { if (!$("#c-visual", d)?.contains(nome)) return; capas(l); $("#c-aviso", d).textContent = ""; }).catch(() => { if (nome.isConnected) $("#c-aviso", d).textContent = "Mais capas aparecem quando houver internet."; }); }
+  if (ajustes.chave) procurarTitulo(it, d);
+  d.showModal();
+}
+function procurarTitulo(it, d) {
   const l = $(".achados", d), procurar = async () => {
     l.textContent = "Procurando…";
     try {
-      const t = $("input", d).value.trim(), listas = await Promise.all((it.tipo === "serie" ? ["serie", "filme"] : ["filme", "serie"]).map((x) => tmdb.buscar(x, t)));
+      const t = $("#c-busca input", d).value.trim(), listas = await Promise.all((it.tipo === "serie" ? ["serie", "filme"] : ["filme", "serie"]).map((x) => tmdb.buscar(x, t)));
       const r = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => listas.map((x) => x[i]).filter(Boolean));     // filmes e séries intercalados
-      l.innerHTML = r.length ? r.map((x) => `<button data-certo="${+x.id}" data-tipo="${x.tipo}">${x.poster ? `<img src="${esc(tmdb.imagem(x.poster, "w92"))}" alt="">` : "<i></i>"}<span><b>${esc(x.original)}</b><small>${esc([x.tipo === "serie" ? "Série" : "Filme", x.ano, x.titulo !== x.original && x.titulo].filter(Boolean).join(" · "))}</small></span></button>`).join("") : "Nada encontrado. Tente o nome original ou só parte dele.";
+      l.innerHTML = r.length ? r.map((x) => `<button data-certo="${+x.id}" data-tipo="${x.tipo}">${x.poster ? `<img src="${esc(tmdb.imagem(x.poster, "w92"))}" alt="">` : "<i></i>"}<span><b>${esc(x.titulo)}</b><small>${esc([x.tipo === "serie" ? "Série" : "Filme", x.ano, x.titulo !== x.original && x.original].filter(Boolean).join(" · "))}</small></span></button>`).join("") : "Nada encontrado. Tente o nome original ou só parte dele.";
     } catch (e) { l.textContent = e.message + "."; }
   };
-  $("form", d).onsubmit = (e) => { e.preventDefault(); procurar(); };
+  $("#c-busca", d).onsubmit = (e) => { e.preventDefault(); procurar(); };
   l.onclick = async (e) => {
     const b = e.target.closest("[data-certo]"); if (!b) return;
     l.textContent = "Trocando a ficha…";
     try { const novo = await bib.corrigir(it, b.dataset.tipo, +b.dataset.certo); d.close(); location.replace("#/titulo/" + encodeURIComponent(novo.id)); aviso("Ficha trocada."); } catch (x) { l.textContent = (x.tipo ? x.message : "Não consegui trocar") + "."; }
   };
-  d.showModal(); procurar();
+  procurar();
 }
 
 /* ---------- começo ---------- */

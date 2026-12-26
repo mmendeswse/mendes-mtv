@@ -30,3 +30,12 @@ test("coleção: ordem de lançamento, sem o que ainda não saiu", async () => {
   const { colecao } = await import("../js/tmdb.js"), c = await colecao(264);
   assert.deepEqual([c.pt, c.en, c.partes.map((x) => x.id), c.partes[0].pt.titulo, c.partes[0].en.titulo], ["De Volta para o Futuro", "Back to the Future", [1, 2, 3], "A pt", "A"]);
 });
+test("Chaves: vale o nome em português, e a série mais conhecida entre as de mesmo nome", async () => {
+  tmdb({ tv: [{ id: 9, name: "Chaves", original_name: "Chaves", poster_path: "/x.jpg", vote_count: 0 }, { id: 47, name: "Chaves", original_name: "El Chavo del Ocho", poster_path: "/x.jpg", vote_count: 1500 }], movie: [{ id: 5, title: "Chaves da Liberdade", original_title: "Keys", poster_path: "/x.jpg" }] });
+  assert.deepEqual(await identificar("serie", { titulo: "Chaves", ano: null }), { id: 47, tipo: "serie" });
+  assert.deepEqual(await identificar("filme", { titulo: "Chaves", ano: null }), { id: 47, tipo: "serie" });
+});
+test("capas: as brasileiras primeiro", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ posters: [{ iso_639_1: "es", file_path: "/es.jpg" }, { iso_639_1: null, file_path: "/n.jpg" }, { iso_639_1: "pt", iso_3166_1: "PT", file_path: "/pt.jpg" }, { iso_639_1: "pt", iso_3166_1: "BR", file_path: "/br.jpg" }, { iso_639_1: "en", file_path: "/en.jpg" }] }));
+  const { capas } = await import("../js/tmdb.js"); assert.deepEqual(await capas("serie", 47, "es"), ["/br.jpg", "/pt.jpg", "/en.jpg", "/es.jpg", "/n.jpg"]);
+});

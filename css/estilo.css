@@ -183,6 +183,9 @@ a:hover > .tocar, a:hover .tocar { background: var(--vermelho); border-color: tr
 .escolha input:focus-visible + span { outline: 2px solid var(--luz); }
 [type=checkbox] { width: 22px; height: 22px; accent-color: var(--luz); }
 .pequena form { padding: 26px; display: grid; gap: 16px; } .pequena p { color: var(--suave); }
+#corrigir #c-visual { display: block; padding-bottom: 22px; } #c-nome { width: 100%; } .c-nomes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .c-nomes .botao { height: auto; padding: 7px 16px; display: grid; gap: 0; justify-items: start; text-align: left; line-height: 1.3; } .c-nomes small { font-size: 12.5px; font-weight: 400; color: var(--suave); }
+.c-nomes [aria-pressed=true] { border-color: var(--luz); } .c-capas { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px; margin: 16px -4px 12px; padding: 4px; max-height: 330px; overflow-y: auto; }
+.c-capas button { border-radius: 8px; } .c-capas img { display: block; width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 8px; background: #2a2a32; } .c-capas [aria-pressed=true] { outline: 3px solid var(--luz); outline-offset: 1px; }
 .achados { margin-top: 16px; display: grid; gap: 4px; }
 .achados button { display: flex; gap: 14px; align-items: center; text-align: left; padding: 8px; border-radius: 12px; }
 .achados button:hover { background: var(--vidro2); }
