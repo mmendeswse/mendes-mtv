@@ -17,7 +17,7 @@ export function imagensDe(itens) {
     por(0, it.poster, "w500");                       // pode ser a capa que a pessoa escolheu
     if (it.logo && !it.logo.startsWith("data:")) por(1, it.logo, "w500");
     for (const l of [f.en, f.pt]) { por(0, l?.poster, "w500"); por(1, l?.logo, "w500"); }
-    por(1, f.fundo, "w1280");
+    por(1, f.fundo, "w1280"); por(1, it.quadro?.c, it.quadro?.pe ? "w500" : "w1280");
     for (const p of it.colecao?.partes || []) por(2, p.poster, "w500");
     if (it.tipo === "serie") for (const v of it.videos) por(2, v.foto, "w300");
     for (const c of f.elenco || []) por(3, c.foto, "w185");

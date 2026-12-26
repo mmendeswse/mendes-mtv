@@ -33,11 +33,13 @@ export function cartao(it, tirar = "") {
 /** "1h 32min restantes", a duração de quem ainda não começou, ou "". */
 const falta = (v) => { const f = bib.fracao(v), d = bib.tamanho(v); return !d ? "" : f > 0 && f < 1 ? duracao(Math.max(1, Math.round((d * (1 - f)) / 60))) + " restantes" : duracao(Math.max(1, Math.round(d / 60))); };
 const codigoDe = (v) => v.sub.replace(":", " ");
+/** A imagem de um quadro deitado com o nome do título; um pôster aparece inteiro, sobre ele mesmo desfocado. */
+const arte = (it, img, tag) => { const q = it.quadro, u = q && imagem(q.c, q.pe ? "w500" : "w1280"); return !q ? [foto(img), nomeGrande(it, tag)] : [q.pe ? foto(u, "", 'class="borrado"') + foto(u, it.titulo, 'class="inteiro"') : foto(u, it.titulo), ""]; };
 /** Quadro deitado de "Continuar assistindo": o clique já toca. */
 function cartaoLargo({ item: it, video: v }, tirar) {
   const img = fundoDe(it) || fotoDe(v);
   return `${abre(it, "largo", endereco(v), tirar)} data-chave="${esc(v.chave)}" title="${tirar ? "" : "Continuar "}${esc(it.titulo)}">
-    <span class="capa">${img ? foto(img) + nomeGrande(it, "span") : capaTexto(it.titulo)}${seloParte(it)}${barra(bib.fracao(v))}${xis(tirar)}</span>
+    <span class="capa">${img || it.quadro ? arte(it, img, "span").join("") : capaTexto(it.titulo)}${seloParte(it)}${barra(bib.fracao(v))}${xis(tirar)}</span>
     <span class="nome">${esc(it.titulo)}</span><span class="info">${[codigoDe(v), falta(v)].filter(Boolean).map(esc).join(" · ")}</span>${fecha(tirar)}`;
 }
 let editando = "";
@@ -65,7 +67,7 @@ export const botaoLista = (it, redondo = false) => { const s = bib.naLista(it); 
 export function previa(it, v, destino) {
   const serie = it.tipo === "serie", f = bib.fracao(v), comecou = f > 0 && f < 1, tempo = falta(v), img = serie && !it.fundo ? fotoDe(v) : fundoDe(it) || fotoDe(v);
   const linha = serie ? `<b>${esc(codigoDe(v))}</b>${v.titulo ? ` “${esc(v.titulo)}”` : ""}` : [it.ano, ...it.generos.slice(0, 2)].filter(Boolean).map(esc).join(" · ") || esc(v.sub);
-  return `<div class="pv-tela"><a href="${esc(destino)}" tabindex="-1" aria-label="${esc(it.titulo)}">${img ? foto(img) : capaTexto(it.titulo)}</a>${it.estudio ? `<span class="pv-estudio">${esc(it.estudio)}</span>` : ""}${nomeGrande(it, "div")}
+  return `<div class="pv-tela"><a href="${esc(destino)}" tabindex="-1" aria-label="${esc(it.titulo)}">${img || it.quadro ? arte(it, img, "div")[0] : capaTexto(it.titulo)}</a>${it.estudio ? `<span class="pv-estudio">${esc(it.estudio)}</span>` : ""}${it.quadro ? "" : nomeGrande(it, "div")}
       <div class="pv-meio"><button data-pv="re" aria-label="Voltar 10 segundos">${icone("re")}</button><button data-pv="play" aria-label="Tocar ou pausar a prévia">${icone("play")}</button><button data-pv="av" aria-label="Avançar 10 segundos">${icone("av")}</button></div>
       <button class="pv-som" data-pv="som" aria-label="Som da prévia">${icone(somLigado() ? "som" : "mudo")}</button></div>
     <div class="pv-texto">${linha ? `<p class="pv-linha">${linha}</p>` : ""}

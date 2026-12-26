@@ -58,6 +58,8 @@ function logoDe(f, T, exato, titulo) {
   if (exato) { const x = ["pt", "en", orig].filter(igual).map((y) => l.find((z) => z.l === y)).find(Boolean) || (igual("pt") || igual("en") || igual(orig) ? l.find((z) => !z.l) : null); return x?.c || ""; }
   return (ordem.map((x) => l.find((y) => y.l === x)).find(Boolean) || l[0])?.c || "";
 }
+/** Títulos cuja imagem de fundo no TMDB é ruim: a arte que entra nos quadros deitados. Ela já traz o nome escrito. pe: é um pôster. */
+const QUADROS = { "serie:45816": { c: "/kaSI0nm8iPwx17DGVhFoLOLIIHN.jpg" }, "serie:12161": { c: "/AgiEHkS9rJHiQmkfpdLpfEmW9b2.jpg", pe: true } };     // Da Cor do Pecado; Casseta & Planeta, Urgente!
 function vestir(it) {
   const f = it.ficha, T = it.lingua = linguaDe(it), v = [...it.chaves].map((k) => visuais[k]).find(Boolean) || {}, t = f?.[T === "pt" ? "pt" : "en"] || VAZIA, o = f?.[T === "pt" ? "en" : "pt"] || VAZIA;
   const s = f?.[ajustes.sinopses] || VAZIA, s2 = f?.[ajustes.sinopses === "pt" ? "en" : "pt"] || VAZIA;
@@ -68,7 +70,7 @@ function vestir(it) {
   it.sinopse = s.sinopse || s2.sinopse; it.sinopseReserva = !s.sinopse && !!s2.sinopse; it.slogan = s.slogan;
   it.poster = v.poster || it.automatico.poster;
   const automatico = logoDe(f, T, T !== ajustes.titulos || !!v.titulo, it.titulo);
-  it.automatico.logo = automatico; it.logo = v.logo === "nenhum" ? "" : v.logo || automatico; it.fundo = f?.fundo || ""; it.estudio = f?.estudio || "";
+  it.automatico.logo = automatico; it.logo = v.logo === "nenhum" ? "" : v.logo || automatico; it.fundo = f?.fundo || ""; it.estudio = f?.estudio || ""; it.quadro = QUADROS[`${f?.tipo || it.tipo}:${f?.id}`] || null;
   it.ano = f?.ano || it.info.ano; it.nota = f?.nota || 0; it.minutos = f?.minutos || 0; it.generos = f?.generos || []; it.classificacao = f?.classificacao || "";
   it.automatico.anime = it.generos.includes("Animação"); it.anime = v.anime ?? it.automatico.anime;       // animes e desenhos ficam só em Anime
   it.colecao = it.tipo === "filme" ? sequencia(f) : null;
