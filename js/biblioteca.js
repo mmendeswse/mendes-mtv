@@ -3,7 +3,7 @@ import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as tvmaze from "./tvmaze.js";
-import { alinharTemporada, generico, noOutroGuia, temSinopse } from "./casar.js";
+import { alinharTemporada, corrida, emLinha, generico, noOutroGuia, temSinopse } from "./casar.js";
 import { interpretar, legendasDoVideo, normalizar, semExtensao, nomeDoDVD } from "./nomes.js";
 import { ajustes, progresso, lista, correcoes, visuais } from "./banco.js";
 
@@ -183,6 +183,8 @@ function faltaMais(f, g, tudo) {
   if (!f.id || f.tipo === "filme") return [];
   return [...g.nomes.keys()].filter((t) => t > 0 && f.temporadas?.[t] && faltaSinopse(f, g, t) && (!f.mais?.t[t] || tudo || Date.now() - f.mais.em > 3 * DIA));
 }
+/** Numeração corrida numa ficha de antes de o site saber lidar com ela: busca na hora, uma vez. */
+const emLinhaAgora = (f, g, t) => t === 1 && !f.corrida && corrida([...g.temporadas.keys()], g.temporadas.get(1), Object.keys(f.temporadas[1]).length);
 /** As fichas novas da temporada, sem perder a tradução do que não mudou. */
 function juntarTemporada(velha, nova) {
   const r = { ...velha, ...nova };
@@ -192,7 +194,7 @@ function juntarTemporada(velha, nova) {
 /** Temporadas que faltam na ficha, ou com episódio do HD que a ficha não tem ou tem sem descrição. */
 function faltaTemporada(f, g, tudo) {
   if (!f.id || f.tipo === "filme") return [];
-  return [...g.temporadas].filter(([t]) => !f.temporadas?.[t] || (faltaSinopse(f, g, t) && (tudo || Date.now() - (f.conferida?.[t] || f.em) > DIA))).map(([t]) => t);
+  return [...g.temporadas].filter(([t]) => !f.temporadas?.[t] || (faltaSinopse(f, g, t) && (tudo || emLinhaAgora(f, g, t) || Date.now() - (f.conferida?.[t] || f.em) > DIA))).map(([t]) => t);
 }
 /** Filme com a sequência ainda não buscada, ou que não aparece na coleção guardada (procura de novo depois de uma semana). */
 function faltaColecao(f, info, tudo) {
@@ -242,12 +244,17 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
     f = (alvo && (await tmdb.ficha(alvo.tipo, alvo.id))) || { id: null, em: Date.now(), busca: BUSCA };
   }
   for (const t of faltaTemporada(f, g, tudo)) {
-    const eps = await tmdb.temporada(f.id, t);
+    let eps = await tmdb.temporada(f.id, t);
+    if (t === 1 && corrida([...g.temporadas.keys()], g.temporadas.get(1), Object.keys(eps).length)) {
+      const todas = { 1: eps }; for (const n of await tmdb.listaTemporadas(f.id)) todas[n] ||= await tmdb.temporada(f.id, n);
+      eps = emLinha(todas); f = { ...f, corrida: true, ...(f.mais ? { mais: { ...f.mais, em: 0 } } : {}) };
+    }
     f = { ...f, temporadas: { ...f.temporadas, [t]: juntarTemporada(f.temporadas?.[t], eps) }, conferida: { ...f.conferida, [t]: Date.now() } };
   }
   const mais = faltaMais(f, g, tudo);
   if (mais.length) try {
     const id = f.mais?.id || (await tvmaze.serie(await tmdb.codigos(f.id))), r = id ? await tvmaze.episodios(id) : {};
+    if (r[1] && corrida([...g.temporadas.keys()], g.temporadas.get(1) || [], Object.keys(r[1]).length)) r[1] = emLinha(r);
     const t = { ...f.mais?.t }; for (const n of mais) t[n] = juntarTemporada(f.mais?.t[n], r[n] || {});
     f = { ...f, mais: { id, em: Date.now(), t } };
   } catch (e) { if (e.tipo) throw e; console.warn("TVmaze:", e); }        // fica para a próxima vez
