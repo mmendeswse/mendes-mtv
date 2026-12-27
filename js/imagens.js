@@ -59,5 +59,5 @@ export async function guardarTudo(itens) {
     }));
     if (!I.parou && I.tem < I.total) I.parou = "rede";
   } catch (e) { console.warn(e); I.parou = "espaco"; }
-  finally { I.baixando = false; avisar(); if (denovo && !I.parou) guardarTudo(itensAgora); }
+  finally { I.baixando = false; avisar(); if (denovo && !I.parou) await guardarTudo(itensAgora); }
 }

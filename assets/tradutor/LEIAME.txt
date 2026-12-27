@@ -1,0 +1,8 @@
+Tradutor de inglês para português que roda no próprio aparelho, sem internet.
+
+bergamot.js, bergamot.wasm.z   @browsermt/bergamot-translator 0.4.9, licença MPL-2.0
+                               https://github.com/browsermt/bergamot-translator
+modelo.z, lexico.z, vocab.z    modelo en-pt (base-memory) do Firefox Translations, da Mozilla, licença MPL-2.0
+                               https://github.com/mozilla/firefox-translations-models
+
+Os arquivos .z são os originais comprimidos com gzip. Texto da licença: https://mozilla.org/MPL/2.0/

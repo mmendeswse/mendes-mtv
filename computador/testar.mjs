@@ -15,6 +15,7 @@ try {
   const r = await rodar(`async () => ({ titulo: document.title, cartoes: [...document.querySelectorAll('[data-fila=novos] .cartao')].map((x) => x.title).sort(), trecho: await (await fetch("midia/Heat%20(1995).mkv", { headers: { Range: "bytes=3-5" } })).text(), fora: (await fetch("midia/..%5C..%5Csegredo.txt")).status, sw: !!(await navigator.serviceWorker.ready), arquivo: await mendes.info("Séries/Dark/Dark #1 100% é.S01E01.avi") })`);
   console.log(r);
   assert.equal(r.titulo, "Mendes MTV"); assert.deepEqual(r.cartoes, ["Dark", "Heat"]); assert.equal(r.trecho, "345"); assert.equal(r.fora, 404); assert.ok(r.sw); assert.equal(r.arquivo.tamanho, 1);
+  const t = await rodar(`() => new Promise((ok, no) => { const w = new Worker("js/tradutor.js"); w.onmessage = (e) => { w.terminate(); e.data.erro ? no(new Error(e.data.erro)) : ok(e.data.textos[0]); }; w.onerror = (e) => no(new Error(e.message || "tradutor")); w.postMessage(["A detective returns home to protect his family."]); })`); console.log(t); assert.match(t, /família/);       // traduz sem internet
   console.log("ok: o programa abriu e leu a pasta");
 } finally { p.kill(); }
 process.exit(0);

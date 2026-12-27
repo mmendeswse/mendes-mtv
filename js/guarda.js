@@ -21,6 +21,7 @@ globalThis.guarda = (() => {
       const x = { tipo: resposta.headers.get("content-type") || "", dados: await resposta.arrayBuffer() };
       await pedir(loja, "readwrite", (s) => s.put(x, k));
     },
+    apagar: (loja, k) => pedir(loja, "readwrite", (s) => s.delete(k)),
     semImagem: (k) => pedir("imagens", "readwrite", (s) => s.put({ vazia: true }, k)),   // o TMDB não tem mais: não insiste
     resposta: (x) => (x?.dados ? new Response(x.dados, { headers: { "content-type": x.tipo } }) : null),
     chaveImagem: (u) => new URL(u).pathname.replace(/^\/t\/p\//, "")

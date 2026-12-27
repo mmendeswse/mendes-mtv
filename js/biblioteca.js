@@ -62,7 +62,7 @@ function logoDe(f, T, exato, titulo) {
 const QUADROS = { "serie:45816": { c: "/kaSI0nm8iPwx17DGVhFoLOLIIHN.jpg" }, "serie:12161": { c: "/1OIkmo1stDvzX6JdKNFnUhDR2iX.jpg", marca: "/AgiEHkS9rJHiQmkfpdLpfEmW9b2.jpg" } };     // Da Cor do Pecado; Casseta & Planeta, Urgente!
 function vestir(it) {
   const f = it.ficha, T = it.lingua = linguaDe(it), v = [...it.chaves].map((k) => visuais[k]).find(Boolean) || {}, t = f?.[T === "pt" ? "pt" : "en"] || VAZIA, o = f?.[T === "pt" ? "en" : "pt"] || VAZIA;
-  const s = f?.[ajustes.sinopses] || VAZIA, s2 = f?.[ajustes.sinopses === "pt" ? "en" : "pt"] || VAZIA;
+  const s = ajustes.sinopses === "pt" && f?.pt2?.sinopse ? { ...f.pt, sinopse: f.pt2.sinopse } : f?.[ajustes.sinopses] || VAZIA, s2 = f?.[ajustes.sinopses === "pt" ? "en" : "pt"] || VAZIA;
   it.titulo = (T === "original" ? f?.original : t.titulo) || t.titulo || o.titulo || it.info.titulo;
   it.outros = f ? [f.en.titulo, f.pt.titulo, f.original] : [];
   it.automatico = { titulo: it.titulo, poster: t.poster || o.poster }; it.visual = v; if (v.titulo) it.titulo = v.titulo;
@@ -90,7 +90,8 @@ function montarFilme(it) {
     .sort((a, b) => a.parte - b.parte || b.arquivo.versao.localeCompare(a.arquivo.versao));
 }
 function montarEpisodios(it) {
-  const mapa = new Map(), T = it.lingua === "pt" ? "pt" : "en", S = ajustes.sinopses;
+  // a mesma escolha vale para os nomes e as sinopses dos episódios; em inglês, o seriado brasileiro continua com os nomes em português
+  const mapa = new Map(), S = ajustes.sinopses, T = S === "pt" || (it.lingua === "pt" && ajustes.titulos !== "pt") ? "pt" : "en";
   for (let a of it.arquivos) {
     // arquivo com nome de filme que o TMDB diz ser seriado: entra na temporada 1, com o próprio nome
     if (a.tipo === "filme") a = { ...a, temporada: 1, episodios: [], nomeEpisodio: semExtensao(a.caminho.split("/").pop()) };
@@ -101,12 +102,12 @@ function montarEpisodios(it) {
     if (mapa.has(k)) { mapa.get(k).versoes.push(a); continue; }
     const d = e !== null ? it.ficha?.temporadas?.[a.temporada]?.[e] : null, outra = (l) => (l === "pt" ? "en" : "pt");
     const generico = (x) => !x || /^(epis[oó]dio|episode) \d+$/i.test(x);
-    const nomes = [d?.[T]?.titulo, d?.[outra(T)]?.titulo, a.nomeEpisodio];
+    const nomes = [T === "pt" && d?.pt2?.titulo, d?.[T]?.titulo, d?.[outra(T)]?.titulo, a.nomeEpisodio];
     mapa.set(k, {
       chave: `${a.grupo}|${k}`, item: it, arquivo: a, versoes: [a], temporada: a.temporada, episodio: e,
       numero: e === null ? "" : a.episodios.length > 1 ? `${e}–${a.episodios.at(-1)}` : String(e),
       titulo: nomes.find((x) => !generico(x)) || (e !== null ? "Episódio " + e : nome),
-      sinopse: d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || "", foto: d?.foto || "", minutos: d?.minutos || 0
+      sinopse: (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || "", foto: d?.foto || "", minutos: d?.minutos || 0
     });
   }
   // especiais por último

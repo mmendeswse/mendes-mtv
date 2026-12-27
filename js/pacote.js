@@ -7,8 +7,8 @@ const { guarda } = globalThis;
 export const NOME = "MENDES MTV.tablet";
 const MARCA = new TextEncoder().encode("MTVPACK1"), PEDACO = 4 << 20;
 
-/** Quão nova é a ficha; com a lista de logos vale mais que a mesma ficha sem ela. */
-export const idade = (f) => (f.id === null ? 0 : (f.em || 0) + (f.logos ? 1 : 0));
+/** Quão nova é a ficha; com a lista de logos ou traduzida vale mais que a mesma ficha sem isso. */
+export const idade = (f) => (f.id === null ? 0 : (f.em || 0) + (f.logos ? 1 : 0) + (f.traduzida ? 1 : 0));
 
 /** Entrega os pedaços do arquivo a "escrever", na ordem. */
 export async function montar(escrever, andar = () => {}) {
@@ -45,6 +45,7 @@ export async function receber(arquivo, j, andar = () => {}) {
     }
     if (++feito % 20 === 0) andar(feito, j.imagens.length);
   }
+  localStorage.removeItem("mendes-mtv-quadros-conferidos");      // o pacote pode ter sido montado por uma versão que aceitava foto escura
   for (const [k, f] of j.fichas) if (!la.has(k) || (f.id !== null && idade(f) > idade(la.get(k)))) await banco.gravarFicha(k, f);
   banco.importar(j.perfis);
 }

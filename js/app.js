@@ -10,6 +10,7 @@ import * as perfis from "./perfis.js";
 import * as mudar from "./mudar.js";
 import * as tablet from "./tablet.js";
 import { I, guardarTudo, aoMudar } from "./imagens.js";
+import { T, traduzir, aoTraduzir } from "./traduzir.js";
 import { Q, tirarQuadros, carregarQuadros, aoTirar } from "./quadros.js";
 const { B } = bib, tela = $("#tela");
 const filtros = {};
@@ -28,6 +29,7 @@ function desenhar({ manter = false } = {}) {
   if (!mesma) { telas.editar(); rolagens[telaAtual] = rolagemAntes; temporada = null; eps.busca = ""; }
   telaAtual = chave;
   $$("#menu a").forEach((a) => { if (a.getAttribute("href") === (r ? "#/" + r : "#/")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  $$("#lingua button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lingua === ajustes.sinopses));
   if (r !== "busca" && document.activeElement !== $("#busca")) $("#busca").value = "";
   let html, nome = "";
   const f = { ...filtros[r], rota: r };
@@ -106,6 +108,7 @@ document.addEventListener("click", async (e) => {
     case "chave": return abrirAjustes("chave");
     case "pasta": return trocar();
     case "perfis": return perfis.escolher();
+    case "lingua": if (ajustes.sinopses !== d.lingua) { mudarLingua("sinopses", d.lingua); aviso(d.lingua === "pt" ? "Episódios e sinopses em português." : "Episódios e sinopses em inglês."); } return;
     case "arquivos": return trocar(true);
     case "instalar": convite.prompt(); await convite.userChoice; convite = null; return abrirAjustes();
     case "liberar": if (await liberar()) atualizar(); return;
@@ -195,14 +198,16 @@ function redesenharSePuder(ja) {
 bib.eventos.addEventListener("ficha", () => { if (Date.now() - ultimo >= 2500) { bib.montar(); redesenharSePuder(); } });
 bib.eventos.addEventListener("parou", (e) => { if (e.detail === "rede") aviso("Sem conexão com o TMDB. As fichas que faltam serão buscadas na próxima visita."); faixa(); });
 function trabalho() {
-  const p = B.buscando, i = $("#trabalho"); i.hidden = !mudar.M.agora && !p && !B.varrendo && !(I.baixando && I.tem < I.total) && !(Q.tirando && Q.total);
-  i.textContent = mudar.M.agora ? mudar.M.texto : p ? `Buscando fichas: ${p.feito} de ${p.total}` : B.varrendo ? "Lendo a pasta…" : I.baixando && I.tem < I.total ? `Guardando imagens: ${I.tem} de ${I.total}` : `Tirando fotos dos vídeos: ${Q.feito} de ${Q.total}`;
+  const p = B.buscando, i = $("#trabalho"); i.hidden = !mudar.M.agora && !p && !B.varrendo && !(I.baixando && I.tem < I.total) && !(Q.tirando && Q.total) && !T.agora;
+  i.textContent = mudar.M.agora ? mudar.M.texto : p ? `Buscando fichas: ${p.feito} de ${p.total}` : B.varrendo ? "Lendo a pasta…" : I.baixando && I.tem < I.total ? `Guardando imagens: ${I.tem} de ${I.total}` : Q.tirando && Q.total ? `Tirando fotos dos vídeos: ${Q.feito} de ${Q.total}` : `Traduzindo: ${T.feito} de ${T.total}`;
 }
 /* Depois das fichas, guarda todas as imagens: da próxima vez o site abre igual, mesmo sem internet. */
-bib.eventos.addEventListener("completo", (e) => { guardarTudo(B.itens); tirarQuadros(e.detail); if (pasta.pc) perfis.guardarAvatares(); });
+bib.eventos.addEventListener("completo", (e) => { guardarTudo(B.itens).then(() => tirarQuadros()); tirarQuadros(e.detail); traduzir(aberto); if (pasta.pc) perfis.guardarAvatares(); });
 let relogio = 0;
 const andou = () => { relogio ||= setTimeout(() => { relogio = 0; trabalho(); if ($("#ajustes").open) estadoAjustes(); }, 200); };
-aoMudar(andou); mudar.aoMudar(andou);
+const aberto = () => (rota()[0] === "titulo" ? achar(rota()[1])?.id : "") || "";
+function mudarLingua(qual, l) { ajustes[qual] = l; salvarAjustes(); bib.montar(); if (rota()[0] !== "assistir") desenhar({ manter: true }); traduzir(aberto); }
+aoMudar(andou); aoTraduzir(andou); mudar.aoMudar(andou);
 let novas = false;
 aoTirar((nova) => {
   andou(); novas ||= nova;
@@ -240,7 +245,7 @@ function abrirAjustes(foco) {
         <li>Copie a “Chave da API” (API Key), um código de 32 letras e números.</li>
         <li>Cole no campo acima e aperte Salvar. As capas começam a aparecer sozinhas.</li></ol></details>
       <p class="ajuda">${pasta.pc?.tablet ? "Só é preciso para buscar, com internet, capas de títulos que não vieram no cartão. A chave fica só neste tablet." : pasta.pc ? "A chave fica só neste programa." : "A chave fica só neste navegador. Em outro computador, cole de novo."}</p></section>
-    <section><h3>Idioma deste perfil</h3><p class="par"><span>Nomes</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p></section>
+    <section><h3>Idioma deste perfil</h3><p class="par"><span>Nomes dos filmes e das séries</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Episódios e sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p><p class="ajuda">O que o TMDB não tem em português é traduzido do inglês aqui mesmo, sem enviar nada para fora.</p></section>
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
       ${pasta.pc ? `<p class="ajuda">Todos os formatos tocam dentro do programa. Quando o vídeo tem mais de um áudio, escolha qual ouvir no botão “Áudio”, no canto do vídeo. A escolha vale para a série toda.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
@@ -270,7 +275,7 @@ $("#ajustes").addEventListener("submit", async (e) => {
 });
 $("#ajustes").addEventListener("change", (e) => {
   const i = e.target;
-  if (i.type === "radio") { ajustes[i.name] = i.value; salvarAjustes(); bib.montar(); if (rota()[0] !== "assistir") desenhar({ manter: true }); }
+  if (i.type === "radio") mudarLingua(i.name, i.value);
   else if (i.id === "a-proximo") { ajustes.proximo = i.checked; salvarAjustes(); }
   else if (i.id === "a-caminho") { ajustes.caminho = i.value.trim().replace(/^["']|["']$/g, ""); salvarAjustes(); }
 });
@@ -369,6 +374,7 @@ function procurarTitulo(it, d) {
 try { await bib.carregar(); await carregarQuadros(); } catch (e) { console.warn(e); aviso("O navegador não deixou guardar dados. Saia da janela anônima para usar o MENDES MTV."); }
 perfis.iniciar((mudou) => {
   if (!mudou) return;
+  traduzir(aberto);
   for (const k of Object.keys(filtros)) delete filtros[k];
   temporada = null; bib.montar(); telas.escolherDestaques();
   if (rota()[0] && rota()[0] !== "assistir") location.hash = "#/"; else desenhar();
