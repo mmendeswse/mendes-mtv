@@ -7,10 +7,11 @@ const { guarda } = globalThis;
 
 export const Q = { total: 0, feito: 0, tirando: false };
 const chave = (v) => "quadro/" + encodeURIComponent(v.arquivo.caminho);
+const CONFERIDAS = "mendes-mtv-quadros-conferidos", trocadas = new Set();        // trocadas: a página ainda pode ter a foto antiga na memória
 let prontas = new Set(), tentadas = new Set(), lidas = false, denovo = null, avisar = () => {};
 export const aoTirar = (f) => { avisar = f; };
 /** Endereço da foto deste vídeo, ou "" se não há (ou se o sw.js, que a entrega, ainda não está no ar). */
-export const quadro = (v) => (v && navigator.serviceWorker?.controller && prontas.has(chave(v)) ? chave(v) : "");
+export const quadro = (v) => (v && navigator.serviceWorker?.controller && prontas.has(chave(v)) ? chave(v) + (trocadas.has(chave(v)) ? "?2" : "") : "");
 
 export async function carregarQuadros() {
   if (lidas) return;
@@ -28,7 +29,7 @@ export async function tirarQuadros({ tudo = false } = {}) {
   if (Q.tirando) { denovo = { tudo: tudo || !!denovo?.tudo }; return; }
   Q.tirando = true; denovo = null;
   try {
-    await carregarQuadros();
+    await carregarQuadros(); await conferirGuardadas();
     const pasta = B.pasta; if (!pasta || (await acesso(false)) !== "granted") return;
     const fila = semImagem(B.itens, (g) => B.fichas.has(g)).filter((v) => !(tudo ? prontas : tentadas).has(chave(v)));
     Q.total = fila.length; Q.feito = 0; let seguidas = 0;
@@ -40,7 +41,7 @@ export async function tirarQuadros({ tudo = false } = {}) {
       try { f = await arquivo(v.arquivo.caminho); await f.slice(0, 1).arrayBuffer(); seguidas = 0; } catch { seguidas++; Q.feito++; continue; }   // HD desligado: fica para a próxima
       const larg = v.item.tipo === "filme" ? 1280 : 640, r = await (pc?.tablet ? doTablet(v.arquivo.caminho, larg) : fotografar(f, larg)).catch(() => null);
       if (r) { await guarda.gravar("imagens", k, new Response(r, { headers: { "content-type": "image/jpeg" } })); prontas.add(k); }
-      else await guarda.semImagem(k);                // formato que o navegador não toca: não insiste a cada visita
+      else await guarda.semImagem(k);                // formato que o navegador não toca, ou vídeo todo escuro: não insiste a cada visita
       tentadas.add(k); Q.feito++; avisar(!!r);
     }
   } catch (e) { console.warn(e); }
@@ -53,23 +54,46 @@ const evento = (v, nome, ms) => new Promise((ok, erro) => {
   const bom = fim(ok), ruim = fim(() => erro(new Error("vídeo"))), t = setTimeout(ruim, ms);
   v.addEventListener(nome, bom); v.addEventListener("error", ruim);
 });
-/** Foge de tela preta e de letreiro: compara até quatro pontos e fica com o de mais detalhe. */
+/* A mesma conta está em Tocador.java. Olha só o miolo da imagem, sem as faixas pretas de cinema. */
+const PONTOS = [0.2, 0.35, 0.5, 0.65, 0.27, 0.43, 0.58, 0.73, 0.12, 0.8, 0.16, 0.31];
+const mesa = () => { const m = document.createElement("canvas"); m.width = 32; m.height = 18; return m.getContext("2d", { willReadFrequently: true }); };
+/** media: o brilho; claros: quanto da imagem não é escuro; detalhe: o contraste. */
+function medir(g, imagem) {
+  g.drawImage(imagem, 0, 0, 32, 18); const x = g.getImageData(4, 3, 24, 12).data, l = [];
+  for (let i = 0; i < x.length; i += 4) l.push(0.3 * x[i] + 0.6 * x[i + 1] + 0.1 * x[i + 2]);
+  const media = l.reduce((a, b) => a + b) / l.length;
+  return { media, claros: l.filter((y) => y > 40).length / l.length, detalhe: Math.sqrt(l.reduce((a, b) => a + (b - media) ** 2, 0) / l.length) };
+}
+const escura = (m) => m.media < 32 || m.claros < 0.25;
+const boa = (m) => m.detalhe > 22 && m.media > 50 && m.claros > 0.5;
+const nota = (m) => m.detalhe * Math.min(1, m.media / 50) * Math.min(1, m.claros / 0.5);
+
+/** Tira as fotos escuras guardadas pela regra antiga: elas entram de novo na fila. Só uma vez, e de novo quando chega um pacote no tablet. */
+async function conferirGuardadas() {
+  if (localStorage.getItem(CONFERIDAS)) return;
+  const g = mesa();
+  for (const k of [...prontas]) {
+    const x = await guarda.ler("imagens", k); if (!x?.dados) continue;
+    const b = await createImageBitmap(new Blob([x.dados], { type: x.tipo })).catch(() => null); if (!b) continue;
+    const ruim = escura(medir(g, b)); b.close();
+    if (ruim) { await guarda.apagar("imagens", k); prontas.delete(k); tentadas.delete(k); trocadas.add(k); avisar(true); }
+  }
+  localStorage.setItem(CONFERIDAS, "1");
+}
+/** Foge de tela preta e de letreiro: para no primeiro ponto bom ou fica com o melhor. Se todos são escuros, null: aparece a imagem do título. */
 async function fotografar(arquivo, largura) {
   const v = document.createElement("video"), u = enderecoDe(arquivo);
   v.muted = v.playsInline = true; v.preload = "auto";
   try {
     const abriu = evento(v, "loadeddata", 25000); v.src = u; await abriu;
     if (!v.videoWidth) return null;                  // só o som é conhecido (H.265, por exemplo)
-    const d = Number.isFinite(v.duration) ? v.duration : 0, c = document.createElement("canvas"), m = document.createElement("canvas");
-    const e = Math.min(1, largura / v.videoWidth); c.width = Math.round(v.videoWidth * e); c.height = Math.round(v.videoHeight * e); m.width = 32; m.height = 18;
-    const g = m.getContext("2d", { willReadFrequently: true }); let melhor = -1;
-    for (const p of d ? [0.2, 0.35, 0.5, 0.65] : [0]) {
+    const d = Number.isFinite(v.duration) ? v.duration : 0, c = document.createElement("canvas"), g = mesa();
+    const e = Math.min(1, largura / v.videoWidth); c.width = Math.round(v.videoWidth * e); c.height = Math.round(v.videoHeight * e); let melhor = -1;
+    for (const p of d ? PONTOS : [0]) {
       if (d) { const foi = evento(v, "seeked", 15000); v.currentTime = d * p; try { await foi; } catch { break; } }
-      g.drawImage(v, 0, 0, 32, 18); const x = g.getImageData(0, 0, 32, 18).data, l = [];
-      for (let i = 0; i < x.length; i += 4) l.push(0.3 * x[i] + 0.6 * x[i + 1] + 0.1 * x[i + 2]);
-      const media = l.reduce((a, b) => a + b) / l.length, detalhe = Math.sqrt(l.reduce((a, b) => a + (b - media) ** 2, 0) / l.length);
-      if (detalhe > melhor) { melhor = detalhe; c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); }
-      if (detalhe > 25 && media > 35) break;
+      const m = medir(g, v); if (escura(m)) continue;
+      if (nota(m) > melhor) { melhor = nota(m); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); }
+      if (boa(m)) break;
     }
     return melhor < 0 ? null : new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.82));
   } finally { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(u); }

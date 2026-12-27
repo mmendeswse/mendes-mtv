@@ -45,6 +45,7 @@ export async function receber(arquivo, j, andar = () => {}) {
     }
     if (++feito % 20 === 0) andar(feito, j.imagens.length);
   }
+  localStorage.removeItem("mendes-mtv-quadros-conferidos");      // o pacote pode ter sido montado por uma versão que aceitava foto escura
   for (const [k, f] of j.fichas) if (!la.has(k) || (f.id !== null && idade(f) > idade(la.get(k)))) await banco.gravarFicha(k, f);
   banco.importar(j.perfis);
 }

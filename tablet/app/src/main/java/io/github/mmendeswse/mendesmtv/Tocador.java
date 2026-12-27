@@ -163,10 +163,11 @@ final class Tocador {
         try (ParcelFileDescriptor p = arq.abrir(caminho)) {
             r.setDataSource(p.getFileDescriptor());
             long d = Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)); Bitmap melhor = null; double mais = -1;
-            for (double f : new double[] { 0.2, 0.35, 0.5, 0.65 }) {
+            for (double f : PONTOS) {
                 Bitmap b = r.getFrameAtTime((long) (d * f * 1000), MediaMetadataRetriever.OPTION_CLOSEST_SYNC); if (b == null) continue;
-                double[] x = detalhe(b); if (x[0] > mais) { mais = x[0]; melhor = b; }
-                if (x[0] > 25 && x[1] > 35) break;
+                double[] x = medir(b); if (x[1] < 32 || x[2] < 0.25) continue;             // escura
+                double nota = x[0] * Math.min(1, x[1] / 50) * Math.min(1, x[2] / 0.5); if (nota > mais) { mais = nota; melhor = b; }
+                if (x[0] > 22 && x[1] > 50 && x[2] > 0.5) break;
             }
             if (melhor == null) return null;
             double e = Math.min(1, (double) largura / melhor.getWidth()); ByteArrayOutputStream s = new ByteArrayOutputStream();
@@ -175,9 +176,11 @@ final class Tocador {
         } catch (Exception e) { Log.i("MTV", "sem foto: " + e); return null; }
         finally { try { r.release(); } catch (Exception e) { /* nada a fazer */ } }
     }
-    private static double[] detalhe(Bitmap b) {
-        Bitmap m = Bitmap.createScaledBitmap(b, 32, 18, true); double s = 0, q = 0; int n = 32 * 18;
-        for (int y = 0; y < 18; y++) for (int x = 0; x < 32; x++) { int c = m.getPixel(x, y); double l = 0.3 * Color.red(c) + 0.6 * Color.green(c) + 0.1 * Color.blue(c); s += l; q += l * l; }
-        s /= n; return new double[] { Math.sqrt(Math.max(0, q / n - s * s)), s };
+    private static final double[] PONTOS = { 0.2, 0.35, 0.5, 0.65, 0.27, 0.43, 0.58, 0.73, 0.12, 0.8, 0.16, 0.31 };
+    /** Contraste, brilho e quanto não é escuro, no miolo da imagem: a mesma conta do js/quadros.js. */
+    private static double[] medir(Bitmap b) {
+        Bitmap m = Bitmap.createScaledBitmap(b, 32, 18, true); double s = 0, q = 0, claros = 0; int n = 24 * 12;
+        for (int y = 3; y < 15; y++) for (int x = 4; x < 28; x++) { int c = m.getPixel(x, y); double l = 0.3 * Color.red(c) + 0.6 * Color.green(c) + 0.1 * Color.blue(c); s += l; q += l * l; if (l > 40) claros++; }
+        s /= n; return new double[] { Math.sqrt(Math.max(0, q / n - s * s)), s, claros / n };
     }
 }
