@@ -1,4 +1,5 @@
-/* O único lugar que fala com o disco. Só leitura: o site nunca pede permissão para gravar (no programa, quem grava as legendas baixadas é o computador/legendas.cjs). O programa de computador entra por aqui também (pc). */
+/* O único lugar que fala com o disco. O site lê os vídeos só com permissão de leitura; pede para gravar apenas quando a pessoa manda baixar legendas, e aí só acrescenta
+   o arquivo da legenda (gravarAoLado). O programa de computador entra por aqui também (pc); nele, quem grava é o computador/legendas.cjs. */
 import { EH_VIDEO, EH_LEGENDA, pastaIgnorada, arquivoIgnorado, juntarDVD } from "./nomes.js";
 
 /** O programa de computador (pasta computador/) e o aplicativo do tablet (pasta tablet/, com pc.tablet) leem os vídeos por aqui; no navegador é undefined. */
@@ -85,4 +86,21 @@ export async function abrir(raiz, caminho) {
   let d = raiz;
   for (const p of partes) d = await d.getDirectoryHandle(p);
   return (await d.getFileHandle(nome)).getFile();
+}
+
+/** Dá para gravar na pasta? Com pedir = true, o Chrome mostra a pergunta, e precisa vir de um clique. */
+export async function podeGravar(raiz, pedir = false) {
+  if (raiz?.pc) return !pc.tablet; if (!raiz?.requestPermission) return false;
+  try { return (await raiz.queryPermission({ mode: "readwrite" })) === "granted" || (pedir && (await raiz.requestPermission({ mode: "readwrite" })) === "granted"); } catch { return false; }
+}
+/** Grava a legenda ao lado do vídeo, com o mesmo nome. Se já houver uma, a nova ganha um número: nada é trocado. */
+export async function gravarAoLado(raiz, caminho, texto) {
+  const partes = caminho.split("/"), base = partes.pop().replace(/\.[^.]+$/, "") + ".pt-BR"; let d = raiz; for (const p of partes) d = await d.getDirectoryHandle(p);
+  const existe = async (n) => { try { await d.getFileHandle(n); return true; } catch (e) { if (e.name === "NotFoundError") return false; if (e.name === "TypeMismatchError") return true; throw e; } };
+  for (let n = 1; n < 50; n++) {
+    const nome = `${base}${n > 1 ? "." + n : ""}.srt`; if (await existe(nome)) continue;
+    const h = await d.getFileHandle(nome, { create: true });
+    try { const w = await h.createWritable(); await w.write("\ufeff" + texto); await w.close(); return [...partes, nome].join("/"); } catch (e) { await d.removeEntry(nome).catch(() => {}); throw e; }
+  }
+  throw new Error("muitas");
 }

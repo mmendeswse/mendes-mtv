@@ -1,7 +1,7 @@
 {
   "name": "mendes-mtv",
   "productName": "Mendes MTV",
-  "version": "1.3.8",
+  "version": "1.3.9",
   "private": true,
   "description": "Seus filmes e séries do HD, no computador.",
   "author": "MENDES MTV",
@@ -14,7 +14,7 @@
   "build": {
     "appId": "io.github.mmendeswse.mendes-mtv",
     "files": ["principal.cjs", "ponte.cjs", "vlc.cjs", "arquivos.cjs", "mudanca.cjs", "ponte-mudanca.cjs", "mudanca.js", "converter.cjs", "dvd.cjs", "legendas.cjs"],
-    "extraResources": [{ "from": "..", "to": "site", "filter": ["index.html", "sw.js", "manifest.json", "favicon.svg", "apple-touch-icon.png", "css/**", "js/**", "dados/**", "assets/**"] },
+    "extraResources": [{ "from": "..", "to": "site", "filter": ["index.html", "sw.js", "manifest.json", "favicon.svg", "apple-touch-icon.png", "css/**", "js/**", "dados/**", "assets/**", "!assets/ouvir/**"] },
       { "from": "node_modules/ffmpeg-static", "to": "ffmpeg", "filter": ["ffmpeg.exe", "*LICENSE*", "*README*"] }],
     "electronLanguages": ["pt-BR", "en-US"],
     "win": { "icon": "icone.png", "target": "nsis" },

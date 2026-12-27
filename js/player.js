@@ -184,7 +184,8 @@ function comando(c, b) {
   else if (c === "audio") { const m = !!b.closest(".p-menu"); usarAudio(a.audios[b.dataset.i]); if (m) menu(true); }
   else if (c === "carregar") carregarLegenda();
   else if (c === "buscar") buscarLegenda(a);
-  else if (c === "duvida") { const eu = a, f = eu.duvida; eu.duvida = null; busca.guardarAssimMesmo(v, f).then((x) => entrou(eu, x), (e) => aviso(busca.explicar(e))); }
+  else if (c === "salvar") { const [nome, texto] = busca.arquivoDe(v, a.faixa.falas); baixar(nome, texto, "application/x-subrip"); aviso("Coloque o arquivo na mesma pasta do vídeo, com o mesmo nome.", 7000); }
+  else if (c === "duvida") { const eu = a, f = eu.duvida; eu.duvida = null; busca.liberar(true).then(() => busca.guardarAssimMesmo(v, f)).then((x) => entrou(eu, x), (e) => aviso(busca.explicar(e))); }
   else if (c === "atraso") { a.atraso = Math.round((a.atraso + +b.dataset.n) * 10) / 10; video.atrasar?.(a.atraso); menu(true); }
   else if (c === "tamanho") { ajustes.tamanhoLegenda = Math.min(200, Math.max(60, ajustes.tamanhoLegenda + +b.dataset.n)); $(".falas", caixa()).style.setProperty("--fala", ajustes.tamanhoLegenda / 100); salvarAjustes(); menu(true); }
   else if (c === "vel") { video.defaultPlaybackRate = video.playbackRate = +b.dataset.n; menu(true); }
@@ -236,25 +237,27 @@ async function lerDeDentro(eu, l) {
 async function buscarLegenda(eu, sozinha = false) {
   if (eu.buscando) return;
   if (!(await busca.estado()).tem) { if (!sozinha) aviso(busca.explicar({ tipo: "semchave" }), 7000); return; }
+  if (!sozinha && busca.temPasta()) await busca.liberar(true);       // no site, o Chrome pergunta se pode gravar na pasta
+  if (a !== eu || eu.buscando) return;
   const andar = (t) => { eu.buscando = t; if (a !== eu) return; const x = $(".p-busca", caixa()); if (x) x.textContent = t; };
   andar("Procurando legenda…"); if (!sozinha) menu(true);
   let r; try { r = await busca.buscar(eu.v, andar); } catch (e) { console.warn(e); r = { erro: busca.explicar(e) }; }
   eu.buscando = ""; if (a !== eu) return;
-  if (r.caminho) return entrou(eu, r.caminho, sozinha);
+  if (r.falas) return entrou(eu, r, sozinha);
   eu.duvida = r.duvida; if (!$(".p-menu", caixa()).hidden) menu(true);
   if (!sozinha) aviso(r.erro || (r.duvida ? "Achei uma legenda, mas ela não combina com as falas deste vídeo. Se quiser, use assim mesmo pelo menu." : "Não achei legenda em português para este vídeo."), 8000);
 }
-function entrou(eu, caminho, sozinha) {
+async function entrou(eu, { caminho, falas }, sozinha) {
   if (a !== eu) return;
-  const l = bib.legendas(eu.v).find((x) => x.caminho === caminho); if (!l) return;
+  const l = caminho ? bib.legendas(eu.v).find((x) => x.caminho === caminho) : { rotulo: "Português", idioma: "pt", falas, solta: true }; if (!l) return;
   eu.faixas.unshift({ ...l, rotulo: eu.faixas.some((x) => x.rotulo === l.rotulo) ? l.rotulo + " (nova)" : l.rotulo });
-  if (!sozinha || (ajustes.legenda && !eu.faixa)) { eu.atraso = 0; usarLegenda(eu.faixas[0]); }
-  if (!$(".p-menu", caixa()).hidden) menu(true); aviso("Legenda em português pronta e guardada ao lado do vídeo.");
+  if (!sozinha || (ajustes.legenda && !eu.faixa)) { eu.atraso = 0; await usarLegenda(eu.faixas[0]); if (a !== eu) return; }
+  if (!$(".p-menu", caixa()).hidden) menu(true); aviso(caminho ? "Legenda em português pronta e guardada ao lado do vídeo." : "Legenda em português pronta. Este navegador não gravou na pasta: para guardar, use “Baixar o arquivo da legenda” no menu.", caminho ? 4500 : 8000);
 }
 /** Vídeo falado em outro idioma e sem legenda em português: busca sem ninguém pedir. */
 function buscarSozinha(eu) {
   if (!busca.temBusca() || !ajustes.buscarLegenda || !ajustes.legenda || !navigator.onLine || !eu.audio?.idioma || eu.audio.idioma === "pt" || eu.faixas.some((x) => x.idioma === "pt" && !/forçada/.test(x.rotulo))) return;
-  buscarLegenda(eu, true);
+  busca.liberar().then((pode) => { if (pode && a === eu) buscarLegenda(eu, true); });         // sem permissão de gravar, só quando a pessoa pede
 }
 function carregarLegenda() {
   const i = document.createElement("input"); i.type = "file"; i.accept = ".srt,.vtt,.ass,.ssa";
@@ -272,7 +275,7 @@ function menu(abrir) {
   if (!abrir) return;
   const op = (attr, texto, sim) => `<button ${attr} aria-pressed="${!!sim}">${sim ? icone("certo") : "<i></i>"}${esc(texto)}</button>`;
   m.innerHTML = `<div class="p-faixas"><h3>Áudio</h3>${a.audios.map((x, i) => op(`data-p="audio" data-i="${i}"`, x.rotulo, a.audio === x)).join("") || `<p class="ajuda">Não consegui ler os áudios deste arquivo.</p>`}</div><div class="p-faixas"><h3>Legendas</h3>${op('data-p="legenda" data-i="-1"', "Desligadas", !a.faixa)}${a.faixas.map((l, i) => op(`data-p="legenda" data-i="${i}"`, l.rotulo, a.faixa === l)).join("")}
-    ${busca.temBusca() ? (a.buscando ? `<p class="ajuda p-busca" role="status">${esc(a.buscando)}</p>` : op('data-p="buscar"', "Buscar em português…")) : ""}${a.duvida ? op('data-p="duvida"', "Usar a que não combinou") : ""}
+    ${busca.temBusca() ? (a.buscando ? `<p class="ajuda p-busca" role="status">${esc(a.buscando)}</p>` : op('data-p="buscar"', "Buscar em português…")) : ""}${a.duvida ? op('data-p="duvida"', "Usar a que não combinou") : ""}${a.faixa?.solta ? op('data-p="salvar"', "Baixar o arquivo da legenda") : ""}
     ${op('data-p="carregar"', "Abrir um arquivo…")}</div>
     <div><h3>Ajuste da legenda</h3><p class="passo"><span>Tempo</span><button data-p="atraso" data-n="-0.5" aria-label="Adiantar a legenda">−</button><b>${a.atraso.toLocaleString("pt-BR")} s</b><button data-p="atraso" data-n="0.5" aria-label="Atrasar a legenda">+</button></p>
     <p class="passo"${pc?.tablet && a.faixa?.dentro !== undefined ? " hidden" : ""}><span>Tamanho</span><button data-p="tamanho" data-n="-10" aria-label="Diminuir">−</button><b>${ajustes.tamanhoLegenda}%</b><button data-p="tamanho" data-n="10" aria-label="Aumentar">+</button></p>
