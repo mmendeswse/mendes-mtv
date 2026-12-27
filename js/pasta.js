@@ -1,4 +1,4 @@
-/* O único lugar que fala com o disco. Só leitura: o site nunca pede permissão para gravar. O programa de computador entra por aqui também (pc). */
+/* O único lugar que fala com o disco. Só leitura: o site nunca pede permissão para gravar (no programa, quem grava as legendas baixadas é o computador/legendas.cjs). O programa de computador entra por aqui também (pc). */
 import { EH_VIDEO, EH_LEGENDA, pastaIgnorada, arquivoIgnorado, juntarDVD } from "./nomes.js";
 
 /** O programa de computador (pasta computador/) e o aplicativo do tablet (pasta tablet/, com pc.tablet) leem os vídeos por aqui; no navegador é undefined. */

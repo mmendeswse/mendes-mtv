@@ -1,6 +1,6 @@
 /* Toca dentro da janela o que ela não entende (AVI, DVD, ISO, H.265, AC-3, DTS) e troca de áudio: o FFmpeg que vem junto lê o arquivo e
    entrega, na hora, um MP4 em pedaços. Nada é gravado em disco. A página que recebe é a js/conversa.js. */
-const { spawn } = require("node:child_process"), fs = require("node:fs"), path = require("node:path"), { Readable } = require("node:stream"), dvd = require("./dvd.cjs");
+const { spawn } = require("node:child_process"), fs = require("node:fs"), os = require("node:os"), path = require("node:path"), { Readable } = require("node:stream"), dvd = require("./dvd.cjs");
 
 const EXE = [process.env.MTV_FFMPEG, process.resourcesPath && path.join(process.resourcesPath, "ffmpeg", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg")].find((p) => p && fs.existsSync(p)) || "ffmpeg";
 const rodar = (args, entrada) => {
@@ -71,10 +71,22 @@ async function tocar(arquivo, { t = 0, audio = null, copiar = false, queimar = n
 }
 /** Legenda de texto de dentro do arquivo, em SRT. Chega aos poucos: o arquivo é lido inteiro. */
 async function legenda(arquivo, i) { const p = rodar(["-v", "error", "-i", arquivo, "-map", `0:${i}`, "-c:s", "srt", "-flush_packets", "1", "-f", "srt", "pipe:1"]); extras.add(p); p.once("close", () => extras.delete(p)); return entregar(p, { "content-type": "text/plain; charset=utf-8" }); }
+/** Ouve o vídeo inteiro, sem a imagem, para saber onde há voz. No 5.1, as falas ficam no canal do meio. */
+async function voz(arquivo, medidor, aoAndar) {
+  const { info, d } = await abrir(arquivo), a = info.audios.find((x) => x.padrao) || info.audios[0]; if (!a) return null;
+  const som = `${/^[567]\.\d/.test(a.canais) ? "pan=stereo|c0=FC|c1=FC," : ""}aresample=8000:async=1:first_pts=0`;
+  const p = rodar(["-v", "error", ...(d ? ["-probesize", "20M", "-analyzeduration", "10M", "-fflags", "+genpts", "-f", "mpeg", "-i", "pipe:0"] : ["-vn", "-sn", "-dn", "-i", arquivo]), "-map", d && a.id ? `0:i:${a.id}` : `0:${a.i}`, "-af", som, "-ac", "2", "-f", "s16le", "pipe:1"], d ? dvd.lerDesde(d, 0) : null);
+  extras.add(p); try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* segue na prioridade comum */ }
+  p.stdout.on("data", (x) => { medidor.por(x); aoAndar(info.dur ? Math.min(1, medidor.segundos / info.dur) : 0); });
+  const cod = await new Promise((ok) => { p.once("close", ok); p.once("error", () => ok(-1)); }); extras.delete(p);
+  if (p.killed) throw new Error("parou"); if (cod && medidor.segundos < info.dur * 0.9) { console.warn("ffmpeg:", p.erros.slice(-800)); return null; }
+  return medidor.fim();
+}
+const pararVoz = () => { for (const p of extras) if (p.spawnargs.includes("s16le")) p.kill("SIGKILL"); };
 async function entregar(p, headers) {
   const ok = await new Promise((r) => { p.stdout.once("readable", () => r(p.stdout.readableLength > 0)); p.once("close", () => r(false)); p.once("error", () => r(false)); });
   if (!ok) { if (p.erros) console.warn("ffmpeg:", p.erros.slice(-1500)); return new Response("", { status: 500 }); }
   p.stdout.once("close", () => { if (p.exitCode === null) p.kill("SIGKILL"); });
   return new Response(Readable.toWeb(p.stdout), { headers });
 }
-module.exports = { info: async (a) => (await abrir(a)).info, tocar, legenda, parar, interpretar };
+module.exports = { info: async (a) => (await abrir(a)).info, tocar, legenda, voz, pararVoz, parar, interpretar };

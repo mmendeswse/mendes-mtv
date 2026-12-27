@@ -17,5 +17,7 @@ contextBridge.exposeInMainWorld("mendes", {
   pararMudanca: () => ipcRenderer.invoke("pararMudanca"),
   abrirDoHD: () => ipcRenderer.invoke("abrirDoHD"),
   aoMudar: (f) => { ipcRenderer.on("mudanca", (_, x) => f(x)); },
+  legendas: (o, ...x) => ipcRenderer.invoke("legendas", o, ...x),
+  aoOuvir: (f) => { ipcRenderer.on("legenda", (_, x) => f(x)); },
   aoVLC: (f) => { ipcRenderer.on("vlc", (_, x) => f(x)); }
 });

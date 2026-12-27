@@ -9,6 +9,7 @@ import * as tmdb from "./tmdb.js";
 import * as perfis from "./perfis.js";
 import * as mudar from "./mudar.js";
 import * as tablet from "./tablet.js";
+import * as legendas from "./baixar.js";
 import { I, guardarTudo, aoMudar } from "./imagens.js";
 import { T, traduzir, aoTraduzir } from "./traduzir.js";
 import { Q, tirarQuadros, carregarQuadros, aoTirar } from "./quadros.js";
@@ -82,6 +83,16 @@ async function liberar() {
   faixa(); return false;
 }
 
+/* ---------- legendas em português ---------- */
+legendas.aoAndar(() => $$("[data-acao=legendas]").forEach((b) => { $("span", b).textContent = telas.textoLegendas(b.dataset.lote); }));
+async function baixarLegendas(it, d) {
+  if (legendas.Lote.id) { const era = legendas.Lote.id; legendas.parar(); if (era === d.lote) return; return aviso("Parei a busca que estava em andamento. Clique de novo para começar esta.", 6000); }
+  if (!(await legendas.estado()).tem) return abrirAjustes("legendas");
+  const texto = await legendas.lote(d.lote, d.t === undefined ? it.videos : it.videos.filter((v) => v.temporada === +d.t));
+  if (rota()[0] === "titulo") { if (d.t !== undefined && temporada === null) temporada = +d.t; desenhar({ manter: true }); }
+  aviso(texto, 9000);
+}
+
 /* ---------- prévia ---------- */
 previa.iniciar((d) => { const it = achar(d.id); return it && { it, v: (d.chave && it.videos.find((x) => x.chave === d.chave)) || bib.retomar(it) }; });
 previa.quandoFechar(() => { if (["", "lista"].includes(rota()[0])) desenhar({ manter: true }); });
@@ -118,6 +129,7 @@ document.addEventListener("click", async (e) => {
     case "lista": bib.alternarLista(it); { const r = b.classList.contains("bola"); b.outerHTML = telas.botaoLista(it, r); if (r) previa.marcar(); return; }
     case "visto": { const vs = d.t === undefined ? it.videos : it.videos.filter((x) => x.temporada === +d.t); bib.marcar(vs, b.getAttribute("aria-pressed") !== "true"); if (d.t !== undefined) temporada = +d.t; desenhar({ manter: true }); return $(`[data-acao=visto]`)?.focus({ preventScroll: true }); }
     case "visto-ep": if (!eps.busca) temporada = v.temporada; else temporada = +$("#busca-ep").dataset.t; bib.marcar([v], !bib.visto(v)); desenhar({ manter: true }); return $(`.olho[data-chave="${CSS.escape(d.chave)}"]`)?.focus({ preventScroll: true });
+    case "legendas": return baixarLegendas(it, d);
     case "ordem-ep": temporada = +$("#busca-ep").dataset.t; eps.novos = !eps.novos; desenhar({ manter: true }); return $("[data-acao=ordem-ep]").focus({ preventScroll: true });
     case "vlc": return player.abrirNoVLC(v);
     case "copiar": return player.copiarCaminho(v);
@@ -250,11 +262,21 @@ function abrirAjustes(foco) {
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
       ${pasta.pc ? `<p class="ajuda">Todos os formatos tocam dentro do programa. Quando o vídeo tem mais de um áudio, escolha qual ouvir no botão “Áudio”, no canto do vídeo. A escolha vale para a série toda.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
+    ${legendas.temBusca() ? `<section id="a-legendas"><h3>Legendas em português</h3><p id="l-estado" role="status"></p>
+      <form id="f-legendas"><label class="campo" for="l-chave">Chave do OpenSubtitles</label><input id="l-chave" type="password" autocomplete="off" spellcheck="false"><label class="campo" for="l-usuario">Usuário</label><input id="l-usuario" autocomplete="off" spellcheck="false"><label class="campo" for="l-senha">Senha</label><input id="l-senha" type="password" autocomplete="off"><div class="acoes"><button class="botao forte">Salvar e testar</button><button type="button" class="botao" id="l-tirar" hidden>Tirar a conta</button></div></form><p id="l-resposta" role="status"></p>
+      <details class="ajuda" id="l-como"><summary>Onde pego a chave?</summary><ol>
+        <li><a href="https://www.opensubtitles.com" target="_blank" rel="noopener">Crie uma conta grátis no OpenSubtitles.com</a> (Sign Up, no alto à direita) e confirme o e-mail.</li>
+        <li>Abra a <a href="https://www.opensubtitles.com/en/consumers" target="_blank" rel="noopener">página das chaves</a> (API consumers) e crie uma, com o nome que quiser.</li>
+        <li>Copie a chave (API Key) e cole no campo acima.</li>
+        <li>Preencha o usuário e a senha dessa conta e aperte Salvar e testar.</li></ol></details>
+      <label class="par"><span>Buscar sozinho ao abrir um vídeo em outro idioma</span><input type="checkbox" id="l-sozinho" ${ajustes.buscarLegenda ? "checked" : ""}></label>
+      <p class="ajuda">A legenda é conferida com as falas do vídeo, os tempos são acertados e ela fica gravada ao lado do vídeo. A conta grátis tem um limite de legendas por dia. Chave e senha ficam cifradas neste computador e não vão no backup nem na cópia do HD: lá, coloque de novo.</p></section>` : ""}
     <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Se ele não tiver a imagem, o site tira uma foto do próprio vídeo. Depois disso, capas, fotos, sinopses, a lista e o ponto em que cada perfil parou ficam neste aparelho${pasta.pc ? ", junto com os personagens dos avatares" : ""}.</p></section>
     ${instalacao()}
     <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda todos os perfis, com progresso, lista e idiomas, e as correções. A chave do TMDB não vai no arquivo.</p></section>
-    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho. O site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB. Quando falta a descrição de um episódio, o código público da série vai para o <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a>. Se você procurar um personagem para o avatar, o que digitar vai para o AniList.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Parte das descrições de episódios vem do TVmaze (CC BY-SA). MENDES MTV ${VERSAO}.</p></section></div>`;
+    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho. ${legendas.temBusca() ? "Nenhum arquivo seu é alterado: na pasta dos vídeos, o programa só acrescenta as legendas que baixar. Para achar uma legenda, vão para o OpenSubtitles o código do título (ou o nome), o número do episódio e uma impressão digital do arquivo, que não permite ver o vídeo." : "O site só tem permissão de leitura."} Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB. Quando falta a descrição de um episódio, o código público da série vai para o <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a>. Se você procurar um personagem para o avatar, o que digitar vai para o AniList.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Parte das descrições de episódios vem do TVmaze (CC BY-SA). MENDES MTV ${VERSAO}.</p></section></div>`;
   estadoAjustes(); if (!d.open) d.showModal();
+  mostrarLegendas(); if (foco === "legendas") $("#a-legendas")?.scrollIntoView({ block: "start" });
   if (foco === "chave") { $("#a-chave").focus(); $("#a-chave").closest("section").scrollIntoView({ block: "center" }); }
 }
 function estadoAjustes() {
@@ -266,8 +288,21 @@ function estadoAjustes() {
   mudar.mostrar();
   $("#a-pasta").textContent = B.varrendo ? "Lendo a pasta…" : !B.itens.length ? "Nenhuma pasta escolhida." : `“${B.nome}”: ${plural(B.itens.length - s, "filme", "filmes")} e ${plural(s, "série", "séries")}, ${plural(B.arquivos.length, "vídeo", "vídeos")}.${B.buscando ? ` Buscando fichas: ${B.buscando.feito} de ${B.buscando.total}.` : ajustes.chave && sem ? ` ${plural(sem, "título", "títulos")} sem ficha.` : ""}`;
 }
+async function mostrarLegendas() {
+  if (!legendas.temBusca()) return; const s = await legendas.estado(); if (!$("#l-estado")) return;
+  $("#l-estado").textContent = s.tem ? `Pronto para buscar${s.usuario ? `, com a conta ${s.usuario}` : ", sem conta. Com usuário e senha, o limite por dia é maior"}.` : "Para buscar legendas, é preciso uma conta grátis no OpenSubtitles.";
+  $("#l-chave").placeholder = s.tem ? "Chave guardada" : "Cole aqui a chave"; $("#l-senha").placeholder = s.usuario ? "Senha guardada" : ""; $("#l-usuario").value = s.usuario; $("#l-tirar").hidden = !s.tem; $("#l-como").open = !s.tem;
+}
+async function salvarLegendas() {
+  const r = $("#l-resposta"); r.className = ""; r.textContent = "Conferindo…";
+  try {
+    const x = await legendas.salvarConta({ chave: $("#l-chave").value.trim(), usuario: $("#l-usuario").value.trim(), senha: $("#l-senha").value });
+    $("#l-chave").value = $("#l-senha").value = ""; r.className = "bom"; r.textContent = `Tudo certo.${x.limite ? ` Esta conta baixa até ${x.limite} legendas por dia.` : ""}${x.guardou ? "" : " Este computador não deixou guardar a senha: ela vale até fechar o programa."}`; mostrarLegendas();
+  } catch (x) { r.className = "ruim"; r.textContent = legendas.explicar(x); }
+}
 $("#ajustes").addEventListener("submit", async (e) => {
-  e.preventDefault(); const c = $("#a-chave").value.trim(), r = $("#a-resposta"); r.className = "";
+  e.preventDefault(); if (e.target.id === "f-legendas") return salvarLegendas();
+  const c = $("#a-chave").value.trim(), r = $("#a-resposta"); r.className = "";
   if (!c) { ajustes.chave = ""; salvarAjustes(); r.textContent = "Chave removida."; faixa(); return; }
   r.textContent = "Conferindo…";
   try {
@@ -282,9 +317,11 @@ $("#ajustes").addEventListener("change", (e) => {
     $$("#a-lingua input").forEach((x) => { x.checked = x.name === "lingua" ? ajustes.titulos === ajustes.sinopses && x.value === ajustes.sinopses : x.value === ajustes[x.name]; });
   }
   else if (i.id === "a-proximo") { ajustes.proximo = i.checked; salvarAjustes(); }
+  else if (i.id === "l-sozinho") { ajustes.buscarLegenda = i.checked; salvarAjustes(); }
   else if (i.id === "a-caminho") { ajustes.caminho = i.value.trim().replace(/^["']|["']$/g, ""); salvarAjustes(); }
 });
 $("#ajustes").addEventListener("click", (e) => {
+  if (e.target.id === "l-tirar") legendas.tirarConta().then(() => { $("#l-resposta").textContent = "Conta tirada deste computador."; mostrarLegendas(); });
   if (e.target.id === "a-exportar") baixar(`mendes-mtv-backup-${new Date().toLocaleDateString("sv")}.json`, exportar(), "application/json");
   if (e.target.id === "a-importar") {
     const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json";

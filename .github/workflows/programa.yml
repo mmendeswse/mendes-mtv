@@ -52,6 +52,12 @@ jobs:
         run: |
           node computador/testar-video.mjs (Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/Mendes MTV.exe')
           if ($LASTEXITCODE -ne 0) { throw 'o vídeo não tocou' }
+      - name: Busca legendas, acerta os tempos e grava ao lado do vídeo
+        shell: pwsh
+        timeout-minutes: 6
+        run: |
+          node computador/testar-legendas.mjs (Join-Path $env:LOCALAPPDATA 'Programs/mendes-mtv/Mendes MTV.exe')
+          if ($LASTEXITCODE -ne 0) { throw 'as legendas falharam' }
       - name: Roda de um HD que muda de letra e copia para o computador
         shell: pwsh
         timeout-minutes: 12
