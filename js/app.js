@@ -108,7 +108,7 @@ document.addEventListener("click", async (e) => {
     case "chave": return abrirAjustes("chave");
     case "pasta": return trocar();
     case "perfis": return perfis.escolher();
-    case "lingua": if (ajustes.sinopses !== d.lingua) { mudarLingua("sinopses", d.lingua); aviso(d.lingua === "pt" ? "Episódios e sinopses em português." : "Episódios e sinopses em inglês."); } return;
+    case "lingua": if (ajustes.sinopses !== d.lingua || ajustes.titulos !== d.lingua) { ajustes.titulos = d.lingua; mudarLingua("sinopses", d.lingua); aviso(d.lingua === "pt" ? "Nomes e sinopses em português." : "Nomes e sinopses em inglês."); } return;
     case "arquivos": return trocar(true);
     case "instalar": convite.prompt(); await convite.userChoice; convite = null; return abrirAjustes();
     case "liberar": if (await liberar()) atualizar(); return;
@@ -245,7 +245,7 @@ function abrirAjustes(foco) {
         <li>Copie a “Chave da API” (API Key), um código de 32 letras e números.</li>
         <li>Cole no campo acima e aperte Salvar. As capas começam a aparecer sozinhas.</li></ol></details>
       <p class="ajuda">${pasta.pc?.tablet ? "Só é preciso para buscar, com internet, capas de títulos que não vieram no cartão. A chave fica só neste tablet." : pasta.pc ? "A chave fica só neste programa." : "A chave fica só neste navegador. Em outro computador, cole de novo."}</p></section>
-    <section><h3>Idioma deste perfil</h3><p class="par"><span>Nomes dos filmes e das séries</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Episódios e sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p><p class="ajuda">O que o TMDB não tem em português é traduzido do inglês aqui mesmo, sem enviar nada para fora.</p></section>
+    <section><h3>Idioma deste perfil</h3><p class="par"><span>Nomes dos filmes e das séries</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Episódios e sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p><p class="ajuda">O seletor do menu de cima troca os dois de uma vez. O que o TMDB não tem em português é traduzido do inglês aqui mesmo, sem enviar nada para fora.</p></section>
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
       ${pasta.pc ? `<p class="ajuda">Todos os formatos tocam dentro do programa. Quando o vídeo tem mais de um áudio, escolha qual ouvir no botão “Áudio”, no canto do vídeo. A escolha vale para a série toda.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>

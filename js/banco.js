@@ -22,7 +22,8 @@ const lerLS = (k, padrao) => { try { return { ...padrao, ...JSON.parse(localStor
 /* Cada perfil tem o seu progresso, a sua lista e os seus gostos (idiomas, legenda, volume).
    A pasta, a chave do TMDB, as fichas e as correções são de todos.
    O primeiro perfil (p1) usa os nomes antigos, sem sufixo: quem já usava o site não perde nada. */
-const GOSTOS = { titulos: "en", sinopses: "pt", proximo: true, legenda: "pt", tamanhoLegenda: 100, volume: 1 };
+// junto: já passou para o seletor único de idioma, em que os nomes dos títulos acompanham as sinopses
+const GOSTOS = { titulos: "pt", sinopses: "pt", junto: true, proximo: true, legenda: "pt", tamanhoLegenda: 100, volume: 1 };
 const sufixo = (id) => (id === "p1" ? "" : "@" + id);
 const salvar = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); return true; } catch (e) { console.warn(e); return false; } };
 const gostosDe = (x) => Object.fromEntries(Object.keys(GOSTOS).filter((k) => typeof x?.[k] === typeof GOSTOS[k]).map((k) => [k, x[k]]));
@@ -40,7 +41,11 @@ export const visuais = lerLS("visuais", {});         // grupo → { titulo, post
 
 // os objetos são os mesmos a vida toda; ao trocar de perfil, muda só o conteúdo
 const encher = (alvo, novo) => { for (const k of Object.keys(alvo)) delete alvo[k]; Object.assign(alvo, novo); };
-const lerGostos = (id) => ({ ...GOSTOS, ...(id === "p1" ? gostosDe(lerLS("ajustes", {})) : {}), ...gostosDe(lerLS("gostos" + sufixo(id), {})) });
+function lerGostos(id) {
+  const x = { ...(id === "p1" ? gostosDe(lerLS("ajustes", {})) : {}), ...gostosDe(lerLS("gostos" + sufixo(id), {})) }, r = { ...GOSTOS, ...x };
+  if (!x.junto && r.titulos !== "original") r.titulos = r.sinopses;
+  return r;
+}
 export function usarPerfil(id) {
   perfis.atual = id; salvarPerfis();
   encher(progresso, lerLS("progresso" + sufixo(id), {})); encher(lista, lerLS("lista" + sufixo(id), {})); encher(audios, lerLS("audios" + sufixo(id), {}));

@@ -24,6 +24,8 @@ function interpretarTudo() {
   infos = B.arquivos.map((a) => { const n = irmaos[dir(a.caminho)]; return { ...a, irmaos: n, ...interpretar(nomeDoDVD(a.caminho, B.nome), { raiz: B.nome, irmaos: n }) }; });
 }
 
+/** O TMDB repete o nome original quando não há tradução; se ele não está no nosso alfabeto, vale o da outra língua. */
+const legivel = (n) => (n && !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(n) ? n : "");
 const VAZIA = { titulo: "", sinopse: "", poster: "", slogan: "", logo: "" };
 const ordem = (a, b) => a.titulo.localeCompare(b.titulo, "pt-BR", { numeric: true, sensitivity: "base" });
 
@@ -63,7 +65,7 @@ const QUADROS = { "serie:45816": { c: "/kaSI0nm8iPwx17DGVhFoLOLIIHN.jpg" }, "ser
 function vestir(it) {
   const f = it.ficha, T = it.lingua = linguaDe(it), v = [...it.chaves].map((k) => visuais[k]).find(Boolean) || {}, t = f?.[T === "pt" ? "pt" : "en"] || VAZIA, o = f?.[T === "pt" ? "en" : "pt"] || VAZIA;
   const s = ajustes.sinopses === "pt" && f?.pt2?.sinopse ? { ...f.pt, sinopse: f.pt2.sinopse } : f?.[ajustes.sinopses] || VAZIA, s2 = f?.[ajustes.sinopses === "pt" ? "en" : "pt"] || VAZIA;
-  it.titulo = (T === "original" ? f?.original : t.titulo) || t.titulo || o.titulo || it.info.titulo;
+  it.titulo = (T === "original" ? f?.original : legivel(t.titulo)) || legivel(o.titulo) || t.titulo || it.info.titulo;
   it.outros = f ? [f.en.titulo, f.pt.titulo, f.original] : [];
   it.automatico = { titulo: it.titulo, poster: t.poster || o.poster }; it.visual = v; if (v.titulo) it.titulo = v.titulo;
   it.busca = normalizar([it.titulo, ...it.outros, it.info.titulo, ...(f?.elenco || []).slice(0, 6).map((c) => c.nome), ...(f?.por || [])].join(" "));
@@ -82,7 +84,7 @@ function sequencia(f) {
   const c = f?.colecao && B.fichas.get("colecao:" + f.colecao), i = c ? c.partes.findIndex((p) => p.id === f.id) : -1;
   if (i < 0 || c.partes.length < 2) return null;
   const T = ajustes.titulos, o = T === "pt" ? "en" : "pt", l = T === "pt" ? "pt" : "en";
-  return { nome: c[l] || c[o], parte: i + 1, partes: c.partes.map((p) => ({ id: p.id, ano: p.ano, titulo: (T === "original" && p.original) || p[l].titulo || p[o].titulo, poster: p[l].poster || p[o].poster })) };
+  return { nome: c[l] || c[o], parte: i + 1, partes: c.partes.map((p) => ({ id: p.id, ano: p.ano, titulo: (T === "original" && p.original) || legivel(p[l].titulo) || legivel(p[o].titulo) || p[l].titulo, poster: p[l].poster || p[o].poster })) };
 }
 function montarFilme(it) {
   // cada arquivo é uma versão; partes (CD1, CD2) formam uma sequência
