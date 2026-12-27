@@ -116,6 +116,8 @@ export async function colecao(id, hoje = new Date().toISOString().slice(0, 10)) 
   const limpo = (n) => (n || "").replace(/\s*[-–:]?\s*[([]?\s*(coleção|collection)\s*[)\]]?\s*$/i, "").replace(/^coleção\s+/i, "");
   return { em: Date.now(), pt: limpo(pt?.name), en: limpo(en?.name), partes };
 }
+/** Os números das temporadas, sem os especiais. */
+export const listaTemporadas = async (id) => ((await pedir(`/tv/${id}`, { language: "pt-BR" }))?.seasons || []).filter((s) => s.season_number > 0 && s.episode_count).map((s) => s.season_number);
 /** Os códigos da série em outros guias. */
 export const codigos = async (id) => { const r = await pedir(`/tv/${id}/external_ids`); return { tvdb: r?.tvdb_id || "", imdb: r?.imdb_id || "" }; };
 export async function temporada(id, n) {

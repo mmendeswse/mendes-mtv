@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import { alinharTemporada, noOutroGuia, partir, generico } from "../js/casar.js";
+import { alinharTemporada, corrida, emLinha, noOutroGuia, partir, generico } from "../js/casar.js";
 // Liga da Justiça, temporada 1: o TMDB junta as três partes do primeiro episódio e conta 24; os arquivos e o TVmaze contam 26
 const PARES = [["In Blackest Night", "Na Noite Mais Escura"], ["The Enemy Below", "Inimigo Submarino"], ["Paradise Lost", "Paraíso Perdido"], ["War World", "Planeta Arena"], ["The Brave and the Bold", "Corajosos e Ousados"], ["Fury", "Fúria"], ["Legends", "Lendas"], ["Injustice for All", "Injustiça Para Todos"], ["A Knight of Shadows", "Um Cavaleiro das Sombras"], ["Metamorphosis", "Metamorfose"]];
 const ing = [1, 2, 3].map((p) => `Secret Origins (${p})`), tmdb = { 1: { en: { titulo: "Secret Origins" }, pt: { titulo: "Origens secretas" } } }; let n = 2;
@@ -32,4 +32,11 @@ test("o outro guia: pelo nome, ou pelo número só quando a contagem é a mesma"
 test("partes e nomes genéricos", () => {
   assert.deepEqual(partir("The Savage Time - Part II"), { base: "the savage time", parte: 2 }); assert.deepEqual(partir("Apollo 13"), { base: "apollo 13", parte: 0 });
   assert.ok(generico("Episódio 3")); assert.ok(!generico("O episódio 3 e meio"));
+});
+test("numeração corrida: a lista inteira vira uma só", () => {
+  const n = (k) => Object.fromEntries(Array.from({ length: k }, (_, i) => [i + 1, { v: k * 100 + i + 1 }])), l = emLinha({ 0: n(5), 1: n(39), 2: n(35), 3: n(33) });
+  assert.equal(Object.keys(l).length, 107); assert.equal(l[39].v, 3939); assert.equal(l[40].v, 3501); assert.equal(l[107].v, 3333);
+  assert.deepEqual(Object.keys(emLinha({ 1: { 1: 1, 2: 1 }, 2: { 3: 1, 4: 1 } })), ["1", "2", "3", "4"]);
+  assert.ok(corrida([1], [1, 120], 39)); assert.ok(corrida([0, 1], [291], 39));
+  assert.ok(!corrida([1], [26], 24)); assert.ok(!corrida([1, 2], [120], 39)); assert.ok(!corrida([1], [3], 0));
 });

@@ -52,4 +52,17 @@ export function noOutroGuia({ e, nome }, d, eps, mais) {
   const mesma = Object.keys(eps || {}).length === Object.keys(mais).length;      // só pelo número, se a contagem for a mesma ou o TMDB nem tiver o episódio
   return mais[e] && (mesma || !eps?.[e]) ? e : null;
 }
+/** Os arquivos contam a série toda de 1 em diante ("Dragon Ball Z 120"), e o guia divide em temporadas? Só com folga: um ou dois a mais é episódio duplo. */
+export const corrida = (temporadas, numeros, naPrimeira) => naPrimeira > 0 && temporadas.every((t) => t === 0 || t === 1) && Math.max(0, ...numeros) > naPrimeira * 1.5;
+/** { temporada: { número: ficha } } vira uma lista só, contada de 1 em diante, sem os especiais. */
+export function emLinha(porTemporada) {
+  const r = {}; let base = 0;
+  for (const t of Object.keys(porTemporada).map(Number).filter((x) => x > 0).sort((a, b) => a - b)) {
+    const ns = Object.keys(porTemporada[t]).map(Number).filter((x) => x > 0).sort((a, b) => a - b); if (!ns.length) continue;
+    const seguida = ns[0] > base && base > 0;       // alguns guias já não recomeçam do 1 a cada temporada
+    for (const n of ns) r[seguida ? n : base + n] = porTemporada[t][n];
+    base = seguida ? ns.at(-1) : base + ns.at(-1);
+  }
+  return r;
+}
 export const temSinopse = (d) => !!(d?.pt?.sinopse?.trim() || d?.en?.sinopse?.trim());
