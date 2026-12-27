@@ -13,6 +13,8 @@ async function abrir(prog, env) {
   assert.ok(alvo, "a janela não abriu");
   const ws = new WebSocket(alvo.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; }); let c = 0;
   const rodar = (f) => new Promise((ok, no) => { const id = ++c, ouvir = (e) => { const m = JSON.parse(e.data); if (m.id !== id) return; ws.removeEventListener("message", ouvir); if (m.error || m.result.exceptionDetails) no(new Error(JSON.stringify(m.error || m.result.exceptionDetails))); else ok(m.result.result.value); }; ws.addEventListener("message", ouvir); ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression: `(${f})()`, awaitPromise: true, returnByValue: true, userGesture: true } })); });
+  // a janela aparece na lista antes de a página acabar de abrir, e um comando dado nessa hora se perde
+  for (let i = 0; ; i++) { if (await rodar(`() => location.protocol === "app:" && document.readyState === "complete"`).catch(() => false)) break; assert.ok(i < 120, "a página não abriu"); await dormir(250); }
   const ate = async (f, seg = 60) => { for (let i = 0; i < seg * 4; i++) { try { const r = await rodar(f); if (r) return r; } catch { /* recarregando */ } await dormir(250); } throw new Error("demorou: " + f + " | " + (await rodar(`() => document.body.innerText.slice(0, 1500)`))); };
   const fechar = async () => { const saiu = new Promise((ok) => p.once("exit", ok)); await rodar(`() => { setTimeout(() => close(), 50); }`); await Promise.race([saiu, dormir(15000)]); if (p.exitCode === null) p.kill(); await dormir(1500); };
   return { rodar, ate, fechar };
