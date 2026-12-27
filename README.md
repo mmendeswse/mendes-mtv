@@ -52,9 +52,10 @@ As legendas de dentro do vídeo não mudam de tamanho, e no DVD os áudios podem
 
 ### Português ou inglês
 
-O seletor **Português / Inglês**, no menu de cima, troca os nomes dos episódios e todas as sinopses; cada perfil tem a sua escolha. O que o
+O seletor **Português / Inglês**, no menu de cima, troca os nomes dos filmes, das séries e dos episódios e todas as sinopses; cada perfil tem a sua escolha. O que o
 TMDB não tem em português é traduzido do inglês no próprio aparelho, sem enviar nada para fora, com o tradutor do Firefox (licença MPL-2.0,
-em `assets/tradutor`). Os nomes dos filmes e das séries se escolhem na engrenagem, em **Idioma deste perfil**.
+em `assets/tradutor`). Para misturar, como nomes em
+inglês e sinopses em português, use a engrenagem, em **Idioma deste perfil**.
 
 ### Onde colocar a chave do TMDB
 
