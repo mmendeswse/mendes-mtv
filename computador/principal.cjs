@@ -1,6 +1,6 @@
 /* MENDES MTV para o computador: a mesma página do site numa janela própria, lendo o HD direto e usando o VLC. */
-const { app, BrowserWindow, session, protocol, ipcMain, dialog, shell, Menu, powerSaveBlocker } = require("electron");
-const fs = require("node:fs"), path = require("node:path"), { dentro, listar, entregar } = require("./arquivos.cjs"), vlc = require("./vlc.cjs"), mudanca = require("./mudanca.cjs"), converter = require("./converter.cjs");
+const { app, BrowserWindow, session, protocol, ipcMain, dialog, shell, Menu, powerSaveBlocker, safeStorage, net } = require("electron");
+const fs = require("node:fs"), path = require("node:path"), { dentro, listar, entregar } = require("./arquivos.cjs"), vlc = require("./vlc.cjs"), mudanca = require("./mudanca.cjs"), converter = require("./converter.cjs"), legendas = require("./legendas.cjs");
 
 const ORIGEM = "app://mendes", SITE = app.isPackaged ? path.join(process.resourcesPath, "site") : path.join(__dirname, "..");
 // PROGRAMA: a pasta do MENDES MTV.exe. Com uma pasta "dados" ao lado, é a cópia que mora no HD: tudo fica guardado ali
@@ -66,6 +66,44 @@ atender("vlc", async (id, c, { tempo = 0, legenda = null } = {}) => {
   const p = dentro(config.pasta, c); if (!p || !fs.existsSync(p)) return "arquivo";
   const ok = await vlc.tocar(p, { tempo: +tempo || 0, legenda: legenda && dentro(config.pasta, legenda) }, (x) => { if (janela) { janela.webContents.send("vlc", { id, ...x, saindo }); if (x.fim && !x.trocado) { if (saindo) setTimeout(() => { if (saindo) janela?.close(); }, 1500); else janela.focus(); } } });
   return ok ? "ok" : "semvlc";
+});
+
+/* ---------- legendas em português ---------- */
+let conta = null, perfilVoz = null;                  // conta: { chave, usuario, senha }; perfilVoz: o último vídeo ouvido
+/** A chave e a senha ficam cifradas pelo Windows: só abrem neste computador, com este usuário. */
+function lerConta() {
+  if (!conta) try { conta = config.legendas ? JSON.parse(safeStorage.decryptString(Buffer.from(config.legendas, "base64"))) : {}; } catch { conta = {}; }
+  return conta;
+}
+function guardarConta(c) {
+  conta = c; delete config.legendas; let guardou = true;
+  if (c.chave) { guardou = safeStorage.isEncryptionAvailable(); if (guardou) config.legendas = safeStorage.encryptString(JSON.stringify(c)).toString("base64"); }
+  salvar(); return guardou;
+}
+const servicoLegendas = legendas.servico((u, o) => net.fetch(u, o), lerConta, app.getVersion());
+const L = {
+  estado: () => { const { chave, usuario } = lerConta(); return { tem: !!chave, usuario: usuario || "" }; },
+  conta: async ({ chave = "", usuario = "", senha = "" }) => {
+    const antes = lerConta(), nova = { chave: chave || antes.chave || "", usuario, senha: senha || (usuario === antes.usuario ? antes.senha : "") || "" };
+    if (!nova.chave) throw new legendas.Falha("semchave"); if (/[^\x21-\x7e]/.test(nova.chave)) throw new legendas.Falha("chave"); if (usuario && !nova.senha) throw new legendas.Falha("semsenha");
+    conta = nova; try { const r = await servicoLegendas.testar(); return { ...r, guardou: guardarConta(nova) }; } catch (e) { conta = antes; throw e; }
+  },
+  sair: () => { guardarConta({}); },
+  buscar: async (c, perguntas) => { const p = dentro(config.pasta, c); if (!p) throw new Error("caminho"); const l = await servicoLegendas.buscar(/\.(vob|ifo|iso)$/i.test(p) ? "" : p, perguntas), ja = new Set(config.baixadas?.[c]); return l.filter((x) => !ja.has(x.id)); },
+  baixar: (id) => servicoLegendas.baixar(id),
+  usada: (c, id) => { ((config.baixadas ||= {})[c] ||= []).push(id); salvar(); },        // guardada ou recusada: não gasta outro download com ela
+  voz: async (c) => {
+    const p = dentro(config.pasta, c); if (!p) throw new Error("caminho"); if (perfilVoz?.c === p) return perfilVoz.f; let ultimo = 0;
+    const f = await converter.voz(p, legendas.medidor(), (x) => { if (Date.now() - ultimo > 500) { ultimo = Date.now(); janela?.webContents.send("legenda", { c, parte: x }); } });
+    if (f) perfilVoz = { c: p, f }; return f;
+  },
+  gravar: async (c, texto) => { const p = dentro(config.pasta, c); if (!p || !fs.existsSync(p)) throw new Error("caminho"); return comBarra(path.relative(path.resolve(config.pasta), await legendas.gravar(p, texto))); },
+  parar: () => converter.pararVoz()
+};
+atender("legendas", async (o, ...x) => {
+  if (!Object.hasOwn(L, o)) throw new Error("recusado");
+  try { return { ok: await L[o](...x) }; }
+  catch (e) { if (!e.tipo) console.warn(e); return { erro: e.tipo || (e.code === "ENOSPC" ? "espaco" : ["EPERM", "EACCES", "EROFS", "EBUSY"].includes(e.code) ? "gravar" : e.message === "parou" ? "parou" : "outro"), mais: e.mais }; }
 });
 
 /* ---------- HD e computador ---------- */

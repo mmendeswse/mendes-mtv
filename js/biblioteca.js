@@ -331,3 +331,5 @@ export const legendas = (v) => legendasDoVideo(v.arquivo.caminho, B.legendas, v.
 export const arquivo = (caminho) => pasta.abrir(B.pasta, caminho);
 export const acesso = async (pedir) => (B.pasta ? pasta.permissao(B.pasta, pedir) : "denied");
 export const generos = (itens) => { const c = {}; for (const i of itens) for (const g of i.generos) c[g] = (c[g] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1]); };
+/** Uma legenda acabou de ser gravada ao lado de um vídeo. */
+export async function novaLegenda(caminho) { if (!B.legendas.includes(caminho)) B.legendas = [...B.legendas, caminho].sort(); await banco.gravar("indice", { nome: B.nome, arquivos: B.arquivos, legendas: B.legendas }).catch(console.warn); }

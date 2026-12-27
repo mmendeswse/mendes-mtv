@@ -7,6 +7,7 @@ import * as bib from "./biblioteca.js";
 import { endereco } from "./player.js";
 import { quadro, fotoRuim } from "./quadros.js";
 import { somLigado } from "./previa.js";
+import { temBusca, temLegenda, Lote } from "./baixar.js";
 const { B } = bib;
 
 const link = (it) => "#/titulo/" + encodeURIComponent(it.id);
@@ -115,6 +116,9 @@ export function grade(titulo, itens, { genero = "", ordem = "nome", rota = "", v
 }
 
 /* ---------- título ---------- */
+export const textoLegendas = (id) => (Lote.id === id ? `${Lote.total > 1 ? `${Lote.feito + 1} de ${Lote.total}: ` : ""}${Lote.texto} · Parar` : "Baixar legendas");
+/** Só no programa, e só quando falta legenda em português ao lado de algum vídeo. */
+const botaoLegendas = (it, t) => { const id = t === undefined ? it.id : `${it.id}|${t}`, vs = t === undefined ? it.videos : it.videos.filter((v) => v.temporada === t); return !temBusca() || (Lote.id !== id && vs.every(temLegenda)) ? "" : `<button class="botao" data-acao="legendas" data-lote="${esc(id)}" data-id="${esc(it.id)}" ${t === undefined ? "" : `data-t="${t}"`} title="Procurar legendas em português e guardar ao lado dos vídeos">${icone("legenda")}<span>${esc(textoLegendas(id))}</span></button>`; };
 /** eps: { busca, novos } da fileira de episódios. */
 export function titulo(it, temporada, eps = {}) {
   const serie = it.tipo === "serie", t = serie ? (it.temporadas.includes(temporada) ? temporada : bib.retomar(it).temporada) : null;
@@ -124,7 +128,7 @@ export function titulo(it, temporada, eps = {}) {
       ${nomeGrande(it, "h1")}${selos(it)}${it.generos.length ? `<p class="generos">${it.generos.map(esc).join(" · ")}</p>` : ""}
       ${it.slogan ? `<p class="slogan">${esc(it.slogan)}</p>` : ""}<p class="sinopse" ${it.sinopseReserva ? `lang="${ajustes.sinopses === "pt" ? "en" : "pt"}"` : ""}>${esc(it.sinopse || (it.ficha ? "O TMDB ainda não tem sinopse deste título." : ajustes.chave ? "Este título não foi encontrado no TMDB. Use “Corrigir título” para procurar pelo nome certo." : "Falta a sua chave do TMDB. Abra a engrenagem, no alto à direita, para ver onde pegar e onde colar."))}</p>
       <div class="acoes">${botaoAssistir(it)}${botaoLista(it)}
-        ${serie ? "" : `<button class="botao" data-acao="visto" data-id="${esc(it.id)}" aria-pressed="${viu}">${viu ? icone("certo") : ""}${viu ? "Visto" : "Marcar como visto"}</button>`}
+        ${serie ? "" : `<button class="botao" data-acao="visto" data-id="${esc(it.id)}" aria-pressed="${viu}">${viu ? icone("certo") : ""}${viu ? "Visto" : "Marcar como visto"}</button>${botaoLegendas(it)}`}
         <button class="botao discreto" data-acao="corrigir" data-id="${esc(it.id)}">${icone("lapis")}Corrigir título</button></div>
       ${it.ficha?.por?.length ? `<p class="equipe"><span>${serie ? "Criação" : "Direção"}</span> ${it.ficha.por.map(esc).join(", ")}</p>` : ""}</div></div>
     ${serie ? episodios(it, t, eps) : `<section class="arquivos"><h2>${it.videos.length > 1 ? "Arquivos" : "Arquivo"}</h2>${it.videos.map((v) => linhaArquivo(v, it.videos.length > 1)).join("")}</section>`}
@@ -150,7 +154,7 @@ function episodios(it, t, { busca = "", novos = false }) {
   const eps = it.videos.filter((v) => v.temporada === t), viu = eps.every(bib.visto), varias = it.temporadas.length > 1, ordem = novos ? "Mais novos" : "Mais antigos";
   return `<section class="episodios" data-fila="${esc(`ep-${it.id}-${t}-${novos}`)}"><header>${varias ? `<h2 class="so-leitor">Episódios</h2><span class="qual-temporada"><select data-temporada aria-label="Temporada">${it.temporadas.map((n) => `<option value="${n}" ${n === t ? "selected" : ""}>${bib.nomeTemporada(n)}</option>`).join("")}</select>${icone("dir")}</span>` : `<h2>${bib.nomeTemporada(t)}</h2>`}
     <div class="ferramentas"><label class="procura">${icone("busca")}<input type="search" id="busca-ep" data-id="${esc(it.id)}" data-t="${t}" value="${esc(busca)}" placeholder="Buscar episódios" aria-label="Buscar episódios" autocomplete="off"></label>
-      <button class="botao" data-acao="ordem-ep" title="Mudar a ordem dos episódios" aria-label="Ordem: ${ordem.toLowerCase()} primeiro">${icone("ordem")}${ordem}</button>
+      <button class="botao" data-acao="ordem-ep" title="Mudar a ordem dos episódios" aria-label="Ordem: ${ordem.toLowerCase()} primeiro">${icone("ordem")}${ordem}</button>${botaoLegendas(it, t)}
       <button class="botao" data-acao="visto" data-id="${esc(it.id)}" data-t="${t}" aria-pressed="${viu}" title="${viu ? "Desmarcar a temporada" : "Marcar a temporada toda"}">${icone(viu ? "certo" : "olho")}${viu ? "Temporada vista" : "Marcar como visto"}</button></div></header>
     <div class="trilhos${eps.length > 3 ? " anda" : ""}"><ol class="trilho">${listaDeEpisodios(it, t, { busca, novos })}</ol>
       <button class="seta esq" data-acao="rolar" data-n="-1" aria-label="Voltar" tabindex="-1">${icone("esq")}</button><button class="seta dir" data-acao="rolar" data-n="1" aria-label="Avançar" tabindex="-1">${icone("dir")}</button></div></section>`;

@@ -23,7 +23,7 @@ const lerLS = (k, padrao) => { try { return { ...padrao, ...JSON.parse(localStor
    A pasta, a chave do TMDB, as fichas e as correções são de todos.
    O primeiro perfil (p1) usa os nomes antigos, sem sufixo: quem já usava o site não perde nada. */
 // junto: já passou para o seletor único de idioma, em que os nomes dos títulos acompanham as sinopses
-const GOSTOS = { titulos: "pt", sinopses: "pt", junto: true, proximo: true, legenda: "pt", tamanhoLegenda: 100, volume: 1 };
+const GOSTOS = { titulos: "pt", sinopses: "pt", junto: true, proximo: true, legenda: "pt", buscarLegenda: true, tamanhoLegenda: 100, volume: 1 };
 const sufixo = (id) => (id === "p1" ? "" : "@" + id);
 const salvar = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); return true; } catch (e) { console.warn(e); return false; } };
 const gostosDe = (x) => Object.fromEntries(Object.keys(GOSTOS).filter((k) => typeof x?.[k] === typeof GOSTOS[k]).map((k) => [k, x[k]]));

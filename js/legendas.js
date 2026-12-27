@@ -34,3 +34,7 @@ export function lerLegenda(texto) {
   }
   return falas.sort((a, b) => a.de - b.de);
 }
+
+const relogio = (s) => { const m = Math.max(0, Math.round(s * 1000)), d = (n, c = 2) => String(n).padStart(c, "0"); return `${d(Math.floor(m / 36e5))}:${d(Math.floor(m / 6e4) % 60)}:${d(Math.floor(m / 1000) % 60)},${d(m % 1000, 3)}`; };
+/** O contrário de lerLegenda: as falas em .srt. */
+export const escreverLegenda = (falas) => falas.map((f, i) => `${i + 1}\r\n${relogio(f.de)} --> ${relogio(f.ate)}\r\n${f.html.replace(/<br>/g, "\r\n").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")}\r\n`).join("\r\n");
