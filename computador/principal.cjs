@@ -80,21 +80,21 @@ function guardarConta(c) {
   if (c.chave) { guardou = safeStorage.isEncryptionAvailable(); if (guardou) config.legendas = safeStorage.encryptString(JSON.stringify(c)).toString("base64"); }
   salvar(); return guardou;
 }
-const servicoLegendas = legendas.servico((u, o) => net.fetch(u, o), lerConta, app.getVersion());
+let ligado = null; const servicoLegendas = () => (ligado ||= legendas.servico(SITE, { pedir: (u, o) => net.fetch(u, o), conta: lerConta, versao: app.getVersion() }));
 const L = {
   estado: () => { const { chave, usuario } = lerConta(); return { tem: !!chave, usuario: usuario || "" }; },
   conta: async ({ chave = "", usuario = "", senha = "" }) => {
-    const antes = lerConta(), nova = { chave: chave || antes.chave || "", usuario, senha: senha || (usuario === antes.usuario ? antes.senha : "") || "" };
-    if (!nova.chave) throw new legendas.Falha("semchave"); if (/[^\x21-\x7e]/.test(nova.chave)) throw new legendas.Falha("chave"); if (usuario && !nova.senha) throw new legendas.Falha("semsenha");
-    conta = nova; try { const r = await servicoLegendas.testar(); return { ...r, guardou: guardarConta(nova) }; } catch (e) { conta = antes; throw e; }
+    const S = await servicoLegendas(), antes = lerConta(), nova = { chave: chave || antes.chave || "", usuario, senha: senha || (usuario === antes.usuario ? antes.senha : "") || "" };
+    if (!nova.chave) throw new S.Falha("semchave"); if (/[^\x21-\x7e]/.test(nova.chave)) throw new S.Falha("chave"); if (usuario && !nova.senha) throw new S.Falha("semsenha");
+    conta = nova; try { const r = await S.testar(); return { ...r, guardou: guardarConta(nova) }; } catch (e) { conta = antes; throw e; }
   },
   sair: () => { guardarConta({}); },
-  buscar: async (c, perguntas) => { const p = dentro(config.pasta, c); if (!p) throw new Error("caminho"); const l = await servicoLegendas.buscar(/\.(vob|ifo|iso)$/i.test(p) ? "" : p, perguntas), ja = new Set(config.baixadas?.[c]); return l.filter((x) => !ja.has(x.id)); },
-  baixar: (id) => servicoLegendas.baixar(id),
+  buscar: async (c, perguntas) => { const p = dentro(config.pasta, c); if (!p) throw new Error("caminho"); const l = await (await servicoLegendas()).buscar(/\.(vob|ifo|iso)$/i.test(p) ? "" : p, perguntas), ja = new Set(config.baixadas?.[c]); return l.filter((x) => !ja.has(x.id)); },
+  baixar: async (id) => (await servicoLegendas()).baixar(id),
   usada: (c, id) => { ((config.baixadas ||= {})[c] ||= []).push(id); salvar(); },        // guardada ou recusada: não gasta outro download com ela
   voz: async (c) => {
     const p = dentro(config.pasta, c); if (!p) throw new Error("caminho"); if (perfilVoz?.c === p) return perfilVoz.f; let ultimo = 0;
-    const f = await converter.voz(p, legendas.medidor(), (x) => { if (Date.now() - ultimo > 500) { ultimo = Date.now(); janela?.webContents.send("legenda", { c, parte: x }); } });
+    const f = await converter.voz(p, (await servicoLegendas()).medidor(), (x) => { if (Date.now() - ultimo > 500) { ultimo = Date.now(); janela?.webContents.send("legenda", { c, parte: x }); } });
     if (f) perfilVoz = { c: p, f }; return f;
   },
   gravar: async (c, texto) => { const p = dentro(config.pasta, c); if (!p || !fs.existsSync(p)) throw new Error("caminho"); return comBarra(path.relative(path.resolve(config.pasta), await legendas.gravar(p, texto))); },

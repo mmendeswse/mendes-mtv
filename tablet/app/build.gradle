@@ -32,7 +32,7 @@ abstract class CopiarSite extends DefaultTask {
     @OutputDirectory abstract DirectoryProperty getSaida()
     @Inject abstract FileSystemOperations getFs()
     @TaskAction void copiar() {
-        fs.sync { it.from(raiz) { include "index.html", "sw.js", "manifest.json", "favicon.svg", "apple-touch-icon.png", "css/**", "js/**", "dados/**", "assets/**" }; it.into(saida.get().dir("site")) }
+        fs.sync { it.from(raiz) { include "index.html", "sw.js", "manifest.json", "favicon.svg", "apple-touch-icon.png", "css/**", "js/**", "dados/**", "assets/**"; exclude "assets/ouvir/**" }; it.into(saida.get().dir("site")) }
     }
 }
 def base = raiz

@@ -140,17 +140,21 @@ No DVD, toca o vídeo principal, sem os menus nem as legendas do disco. O VLC s�
 
 ### Legendas em português
 
-O programa procura a legenda no [OpenSubtitles](https://www.opensubtitles.com), ouve o vídeo para saber onde há falas, acerta os
+O programa para Windows e o site procuram a legenda no [OpenSubtitles](https://www.opensubtitles.com), ouve o vídeo para saber onde há falas, acerta os
 tempos e grava ao lado do vídeo (`Filme.pt-BR.srt`). Ele corrige legenda adiantada ou atrasada, feita para outra velocidade e com intervalos
 diferentes. Se a legenda não combina com as falas, não é gravada.
 
 1. Crie uma conta grátis no [OpenSubtitles.com](https://www.opensubtitles.com) (Sign Up, no alto à direita) e confirme o e-mail.
 2. Crie uma chave na [página das chaves](https://www.opensubtitles.com/en/consumers).
-3. No programa, em Ajustes, "Legendas em português", cole a chave, o usuário e a senha e aperte **Salvar e testar**.
+3. Em Ajustes, "Legendas em português", cole a chave, o usuário e a senha e aperte **Salvar e testar**.
 
 Ao abrir um vídeo em outro idioma sem legenda em português, a busca começa sozinha (dá para desligar). Na página do filme ou da temporada,
 **Baixar legendas** busca as que faltam. No player, o botão de legendas tem **Buscar em português**, que também traz outra opção quando a atual não agrada.
-A conta grátis tem um limite de legendas por dia. Funciona só no programa para Windows; no tablet, as legendas gravadas vão junto com os vídeos.
+A conta grátis tem um limite de legendas por dia. No aplicativo do tablet não há busca, mas as legendas gravadas vão junto com os vídeos.
+
+No site, no Chrome ou no Edge do computador, o navegador pergunta uma vez se o site pode editar a pasta: é para gravar a legenda. Enquanto não houver essa permissão, a busca só
+começa quando você pede. No Firefox, no Safari e no iPad não dá para gravar na pasta: a legenda aparece no player e o arquivo pode ser baixado. O site ouve o vídeo
+com um FFmpeg que roda no próprio navegador (uns 12 MB, baixados na primeira busca).
 
 ### O programa no HD, e os vídeos no computador
 
@@ -164,14 +168,14 @@ No programa, em Ajustes, "HD e computador":
 
 ## Privacidade
 
-- Os vídeos nunca saem do aparelho. O site só pede permissão de leitura. O programa não altera nenhum arquivo seu: na pasta dos vídeos, só acrescenta as legendas que baixar.
+- Os vídeos nunca saem do aparelho. O site lê a pasta com permissão de leitura e só pede para gravar quando você busca legendas. Nenhum arquivo seu é alterado: só são acrescentadas as legendas baixadas.
 - Para achar capas e sinopses, o **nome e o ano** de cada título vão para a busca do TMDB. Sem chave, nada é enviado.
 - Quando falta a descrição de um episódio, só o código público da série vai para o TVmaze.
-- No programa, para achar uma legenda, vão para o OpenSubtitles o código do título (ou o nome), o número do episódio e uma impressão digital do arquivo,
-  que não permite ver o vídeo. A chave e a senha do OpenSubtitles ficam cifradas no computador e não vão no backup nem na cópia do HD.
+- Para achar uma legenda, vão para o OpenSubtitles o código do título (ou o nome), o número do episódio e uma impressão digital do arquivo,
+  que não permite ver o vídeo. A chave e a senha do OpenSubtitles ficam cifradas no computador ou no navegador e não vão no backup nem na cópia do HD.
 - A chave, o progresso e a lista ficam no navegador. A chave não entra no backup nem neste repositório.
 - Os personagens do avatar vêm do AniList. O que você digitar na busca de personagens vai para lá.
-- A regra de segurança no `index.html` impede a página de falar com qualquer outro endereço além do TMDB, do TVmaze e do AniList.
+- A regra de segurança no `index.html` impede a página de falar com qualquer outro endereço além do TMDB, do TVmaze, do AniList e do OpenSubtitles.
 
 ## Publicar
 
@@ -187,7 +191,9 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/casar.js`, `js/tvmaze.js` | Acham o episódio certo no guia e as descrições que faltam |
 | `js/biblioteca.js` | Junta arquivos, fichas e progresso |
 | `js/telas.js`, `js/player.js`, `js/legendas.js` | Telas, player e legendas |
-| `js/baixar.js`, `js/sincronia.js` | No programa: buscar legendas e acertar os tempos pelas falas (com `computador/legendas.cjs`) |
+| `js/baixar.js`, `js/sincronia.js` | Buscar legendas e acertar os tempos pelas falas |
+| `js/opensubtitles.js` | A conversa com o OpenSubtitles, igual no site e no programa (com `computador/legendas.cjs`) |
+| `js/servico.js`, `js/ouvir.js` | No site: conta, gravação na pasta e o FFmpeg do navegador (`assets/ouvir/`) |
 | `js/perfis.js` | Perfis e editor de avatar (`dados/personagens.json` é a galeria, a mesma do app de finanças) |
 | `js/banco.js` | O que fica guardado no navegador, e o backup |
 | `js/imagens.js`, `js/guarda.js` | Baixam e guardam as imagens e as cópias do site |

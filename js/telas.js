@@ -7,7 +7,7 @@ import * as bib from "./biblioteca.js";
 import { endereco } from "./player.js";
 import { quadro, fotoRuim } from "./quadros.js";
 import { somLigado } from "./previa.js";
-import { temBusca, temLegenda, Lote } from "./baixar.js";
+import { temPasta, temLegenda, Lote } from "./baixar.js";
 const { B } = bib;
 
 const link = (it) => "#/titulo/" + encodeURIComponent(it.id);
@@ -118,7 +118,7 @@ export function grade(titulo, itens, { genero = "", ordem = "nome", rota = "", v
 /* ---------- título ---------- */
 export const textoLegendas = (id) => (Lote.id === id ? `${Lote.total > 1 ? `${Lote.feito + 1} de ${Lote.total}: ` : ""}${Lote.texto} · Parar` : "Baixar legendas");
 /** Só no programa, e só quando falta legenda em português ao lado de algum vídeo. */
-const botaoLegendas = (it, t) => { const id = t === undefined ? it.id : `${it.id}|${t}`, vs = t === undefined ? it.videos : it.videos.filter((v) => v.temporada === t); return !temBusca() || (Lote.id !== id && vs.every(temLegenda)) ? "" : `<button class="botao" data-acao="legendas" data-lote="${esc(id)}" data-id="${esc(it.id)}" ${t === undefined ? "" : `data-t="${t}"`} title="Procurar legendas em português e guardar ao lado dos vídeos">${icone("legenda")}<span>${esc(textoLegendas(id))}</span></button>`; };
+const botaoLegendas = (it, t) => { const id = t === undefined ? it.id : `${it.id}|${t}`, vs = t === undefined ? it.videos : it.videos.filter((v) => v.temporada === t); return !temPasta() || (Lote.id !== id && vs.every(temLegenda)) ? "" : `<button class="botao" data-acao="legendas" data-lote="${esc(id)}" data-id="${esc(it.id)}" ${t === undefined ? "" : `data-t="${t}"`} title="Procurar legendas em português e guardar ao lado dos vídeos">${icone("legenda")}<span>${esc(textoLegendas(id))}</span></button>`; };
 /** eps: { busca, novos } da fileira de episódios. */
 export function titulo(it, temporada, eps = {}) {
   const serie = it.tipo === "serie", t = serie ? (it.temporadas.includes(temporada) ? temporada : bib.retomar(it).temporada) : null;
