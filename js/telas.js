@@ -5,7 +5,7 @@ import { ajustes } from "./banco.js";
 import { suportado, aceitaPasta, temVLC, pc } from "./pasta.js";
 import * as bib from "./biblioteca.js";
 import { endereco } from "./player.js";
-import { quadro } from "./quadros.js";
+import { quadro, fotoRuim } from "./quadros.js";
 import { somLigado } from "./previa.js";
 const { B } = bib;
 
@@ -16,7 +16,7 @@ const foto = (src, alt = "", extra = "") => `<img src="${esc(src)}" alt="${esc(a
 /* Imagem do TMDB; sem ela, a foto tirada do vídeo; sem as duas, o que houver do título. */
 const fundoDe = (it) => imagem(it.fundo, "w1280") || quadro(it.videos[0]) || imagem(it.videos[0]?.foto, "w300");
 const capaDe = (it) => imagem(it.poster, "w500") || quadro(it.videos[0]) || imagem(it.videos[0]?.foto, "w300");
-const fotoDe = (v) => imagem(v.foto, "w300") || quadro(v) || imagem(v.item.fundo, "w1280") || imagem(v.item.poster, "w500");
+const fotoDe = (v) => (fotoRuim(v.foto) ? quadro(v) || (fotoRuim(v.foto) === "faixas" ? imagem(v.foto, "w300") : "") : imagem(v.foto, "w300") || quadro(v)) || imagem(v.item.fundo, "w1280") || imagem(v.item.poster, "w500");
 const quantos = (it) => (it.tipo === "serie" ? plural(it.temporadas.filter(Boolean).length || 1, "temporada", "temporadas") : duracao(it.minutos));
 const seloParte = (it) => (it.colecao ? `<span class="parte">Parte ${it.colecao.parte} de ${it.colecao.partes.length}</span>` : "");
 const barra = (f) => (f > 0 && f < 1 ? `<span class="barra"><i style="width:${Math.max(3, f * 100)}%"></i></span>` : "");

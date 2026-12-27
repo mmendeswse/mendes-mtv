@@ -50,6 +50,12 @@ O aplicativo tem a mesma cara e as mesmas funções, lê os vídeos de um cartã
 Para acrescentar títulos, repita o passo 1: o aplicativo traz as capas novas sozinho. O que você assistiu no tablet fica no tablet.
 As legendas de dentro do vídeo não mudam de tamanho, e no DVD os áudios podem aparecer sem o nome do idioma.
 
+### Português ou inglês
+
+O seletor **Português / Inglês**, no menu de cima, troca os nomes dos episódios e todas as sinopses; cada perfil tem a sua escolha. O que o
+TMDB não tem em português é traduzido do inglês no próprio aparelho, sem enviar nada para fora, com o tradutor do Firefox (licença MPL-2.0,
+em `assets/tradutor`). Os nomes dos filmes e das séries se escolhem na engrenagem, em **Idioma deste perfil**.
+
 ### Onde colocar a chave do TMDB
 
 A chave é um código grátis que traz as capas, as sinopses e os episódios.

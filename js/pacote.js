@@ -7,8 +7,8 @@ const { guarda } = globalThis;
 export const NOME = "MENDES MTV.tablet";
 const MARCA = new TextEncoder().encode("MTVPACK1"), PEDACO = 4 << 20;
 
-/** Quão nova é a ficha; com a lista de logos vale mais que a mesma ficha sem ela. */
-export const idade = (f) => (f.id === null ? 0 : (f.em || 0) + (f.logos ? 1 : 0));
+/** Quão nova é a ficha; com a lista de logos ou traduzida vale mais que a mesma ficha sem isso. */
+export const idade = (f) => (f.id === null ? 0 : (f.em || 0) + (f.logos ? 1 : 0) + (f.traduzida ? 1 : 0));
 
 /** Entrega os pedaços do arquivo a "escrever", na ordem. */
 export async function montar(escrever, andar = () => {}) {

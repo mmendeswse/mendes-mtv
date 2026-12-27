@@ -38,6 +38,8 @@ svg { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-widt
 .busca input { width: 74px; border: 0; background: none; outline: 0; padding: 0 0 0 8px; font-size: 15px; color: var(--texto); transition: width .25s; }
 .busca:focus-within { background: var(--vidro2); }
 .busca:focus-within input, .busca input:not(:placeholder-shown) { width: 180px; }
+#lingua { display: flex; padding: 3px; border-radius: 99px; background: var(--vidro2); flex: none; } #lingua button { padding: 6px 12px; border-radius: 99px; color: var(--suave); font-size: 14px; font-weight: 500; }
+#lingua button:hover { color: var(--texto); } #lingua [aria-pressed=true] { background: #fff; color: #111; } #lingua [aria-pressed=true]:hover { color: #111; }
 .redondo { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--suave); flex: none; }
 .redondo:hover { background: var(--vidro2); color: var(--texto); }
 #trabalho { font-size: 14px; color: var(--suave); background: var(--vidro); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); padding: 7px 15px; border-radius: 99px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -341,9 +343,13 @@ summary { cursor: pointer; color: var(--texto); font-weight: 500; }
 .av-mini .avatar { width: 44px; height: 44px; border: 2px solid #fff; } .av-escolha { flex: 1; min-width: 0; display: grid; } .av-escolha b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .av-escolha small { font-size: 13px; color: var(--suave); }
 @media (min-width: 600px) { .av-grade:not(.av-emojis) { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px; } }
 @media (max-width: 860px) { #menu a { padding: 8px 9px; } }
+@media (max-width: 600px) { .capsula { position: relative; } #lingua { position: absolute; right: 0; bottom: calc(100% + 9px); } #lingua button { padding: 5px 10px; font-size: 13px; } }
+@media (max-width: 370px), (min-width: 861px) and (max-width: 1240px) { #lingua button { font-size: 0; } #lingua button::after { content: attr(data-curto); font-size: 14px; } }
+@media (min-width: 861px) and (max-width: 1240px) { #menu a { padding-inline: 11px; } .busca:focus-within input, .busca input:not(:placeholder-shown) { width: 120px; } }
 
 .parte { position: absolute; top: 8px; left: 8px; padding: 3px 9px; border-radius: 99px; background: rgb(0 0 0 / .72); color: #fff; font-size: 13px; font-weight: 600; }
 .colecao header { display: flex; align-items: baseline; gap: 14px; } .colecao h2 { font-size: 22px; } .colecao .trilho { margin: 0 calc(-1 * var(--lado)); list-style: none; }
 .colecao li { flex: 0 0 150px; } .colecao .cartao { width: 100%; display: block; } .colecao .falta .capa { opacity: .4; } .colecao .falta .nome { color: var(--suave); }
 .colecao .ordem { position: absolute; left: 8px; bottom: 8px; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 99px; display: grid; place-items: center; background: rgb(0 0 0 / .78); color: #fff; font-weight: 700; }
 .colecao [aria-current] .capa { outline: 3px solid var(--luz); outline-offset: 2px; } .colecao [aria-current] .ordem { background: var(--vermelho); color: #fff; }
+@media (min-width: 861px) and (max-width: 990px) { .marca { font-size: 20px; } #menu a { padding-inline: 9px; } .busca input { width: 0; padding: 0; } .busca:focus-within input, .busca input:not(:placeholder-shown) { width: 78px; padding-left: 8px; } }
