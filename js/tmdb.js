@@ -1,6 +1,7 @@
 /* Fichas do TMDB. O que sai do computador é só o texto da busca (nome e ano) e a chave. */
 import { ajustes } from "./banco.js";
 import { normalizar } from "./nomes.js";
+import { generico } from "./casar.js";
 
 const API = "https://api.themoviedb.org/3";
 export const imagem = (c, tam) => (!c ? "" : c.startsWith("data:") ? c : `https://image.tmdb.org/t/p/${tam}${c}`);
@@ -115,9 +116,16 @@ export async function colecao(id, hoje = new Date().toISOString().slice(0, 10)) 
   const limpo = (n) => (n || "").replace(/\s*[-–:]?\s*[([]?\s*(coleção|collection)\s*[)\]]?\s*$/i, "").replace(/^coleção\s+/i, "");
   return { em: Date.now(), pt: limpo(pt?.name), en: limpo(en?.name), partes };
 }
+/** Os códigos da série em outros guias. */
+export const codigos = async (id) => { const r = await pedir(`/tv/${id}/external_ids`); return { tvdb: r?.tvdb_id || "", imdb: r?.imdb_id || "" }; };
 export async function temporada(id, n) {
   const [pt, en] = await Promise.all(["pt-BR", "en-US"].map((language) => pedir(`/tv/${id}/season/${n}`, { language })));
   if (!pt && !en) return {};
+  // o que falta em português do Brasil pode existir no de Portugal
+  if (pt?.episodes?.some((e) => !e.overview)) {
+    const pp = new Map(((await pedir(`/tv/${id}/season/${n}`, { language: "pt-PT" }))?.episodes || []).map((e) => [e.episode_number, e]));
+    for (const e of pt.episodes) { const x = pp.get(e.episode_number); if (x && !e.overview) e.overview = x.overview || ""; if (x?.name && generico(e.name)) e.name = x.name; }
+  }
   const eps = {};
   for (const [l, d] of [["pt", pt], ["en", en]]) for (const e of d?.episodes || []) {
     const x = eps[e.episode_number] ||= { foto: e.still_path || "", minutos: e.runtime || 0, data: e.air_date || "" };

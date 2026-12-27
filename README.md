@@ -52,10 +52,14 @@ As legendas de dentro do vídeo não mudam de tamanho, e no DVD os áudios podem
 
 ### Português ou inglês
 
-O seletor **Português / Inglês**, no menu de cima, troca os nomes dos filmes, das séries e dos episódios e todas as sinopses; cada perfil tem a sua escolha. O que o
-TMDB não tem em português é traduzido do inglês no próprio aparelho, sem enviar nada para fora, com o tradutor do Firefox (licença MPL-2.0,
-em `assets/tradutor`). Para misturar, como nomes em
-inglês e sinopses em português, use a engrenagem, em **Idioma deste perfil**.
+Na engrenagem, **Idioma deste perfil** troca os nomes dos filmes, das séries e dos episódios e todas as sinopses; cada perfil tem a sua
+escolha. Em **Escolher separado** dá para misturar, como nomes em inglês e sinopses em português. O que só existe em inglês é traduzido no
+próprio aparelho, sem enviar nada para fora, com o tradutor do Firefox (licença MPL-2.0, em `assets/tradutor`).
+
+### Descrições dos episódios
+
+O episódio é reconhecido primeiro pelo **nome** que está no arquivo, e depois pelo número: em algumas séries o TMDB junta episódios duplos e
+a contagem muda. Se faltar a descrição, o site procura de novo no TMDB e depois no [TVmaze](https://www.tvmaze.com) (dados CC BY-SA).
 
 ### Onde colocar a chave do TMDB
 
@@ -148,9 +152,10 @@ No programa, em Ajustes, "HD e computador":
 
 - Os vídeos nunca saem do aparelho. O site só pede permissão de leitura.
 - Para achar capas e sinopses, o **nome e o ano** de cada título vão para a busca do TMDB. Sem chave, nada é enviado.
+- Quando falta a descrição de um episódio, só o código público da série vai para o TVmaze.
 - A chave, o progresso e a lista ficam no navegador. A chave não entra no backup nem neste repositório.
 - Os personagens do avatar vêm do AniList. O que você digitar na busca de personagens vai para lá.
-- A regra de segurança no `index.html` impede a página de falar com qualquer outro endereço além do TMDB e do AniList.
+- A regra de segurança no `index.html` impede a página de falar com qualquer outro endereço além do TMDB, do TVmaze e do AniList.
 
 ## Publicar
 
@@ -163,6 +168,7 @@ Settings, Pages, "Deploy from a branch", `main`, `/(root)`.
 | `js/nomes.js` | Entende nomes de arquivos e pastas (testado em `testes/`) |
 | `js/pasta.js` | O único que fala com o disco |
 | `js/tmdb.js` | Busca e fichas, sempre em inglês e português |
+| `js/casar.js`, `js/tvmaze.js` | Acham o episódio certo no guia e as descrições que faltam |
 | `js/biblioteca.js` | Junta arquivos, fichas e progresso |
 | `js/telas.js`, `js/player.js`, `js/legendas.js` | Telas, player e legendas |
 | `js/perfis.js` | Perfis e editor de avatar (`dados/personagens.json` é a galeria, a mesma do app de finanças) |

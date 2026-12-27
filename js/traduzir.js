@@ -3,12 +3,12 @@
 import * as banco from "./banco.js";
 import { ajustes } from "./banco.js";
 import { B, eventos, montar } from "./biblioteca.js";
+import { generico } from "./casar.js";
 
 export const T = { total: 0, feito: 0, agora: false };
 let avisar = () => {}, denovo = false, desistiu = false;
 export const aoTraduzir = (f) => { avisar = f; };
 
-export const generico = (x) => !x || /^(epis[oó]dio|episode) \d+$/i.test(x);
 /** O mesmo texto nas duas línguas: quase sempre o inglês repetido, mas pode ser o português repetido, e esse fica como está. */
 const igual = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase() && !/[ãõç]|(^|\s)(uma?|não|para|seus?|suas?|que|dos|das|epis[oó]dio|sinopse)(?=$|[\s.,;:!?])/i.test(a);
 /** Os textos de um episódio (ou título) que faltam em português: { titulo, sinopse } em inglês. */
@@ -19,14 +19,16 @@ export function faltaEm(x, comTitulo) {
   if (ja.sinopse === undefined && en.sinopse?.trim() && (!pt.sinopse?.trim() || igual(pt.sinopse, en.sinopse))) r.sinopse = en.sinopse;
   return r;
 }
-/** Tudo o que falta, na ordem dos títulos: { k: grupo, t, e, campo, texto }. */
+/** Tudo o que falta, na ordem dos títulos: { k: grupo, t, e, campo, texto, mais: veio do outro guia }. */
 function pendentes() {
   const l = [], vistos = new Set();
-  const por = (k, x, t, e) => { for (const [campo, texto] of Object.entries(faltaEm(x, e !== undefined))) l.push({ k, t, e, campo, texto }); };
-  for (const it of B.itens) for (const a of it.arquivos) {
-    const f = B.fichas.get(a.grupo); if (!f?.id) continue;
-    if (!vistos.has(a.grupo)) { vistos.add(a.grupo); por(a.grupo, f); }
-    for (const e of a.episodios?.slice(0, 1) || []) { const c = `${a.grupo}|${a.temporada}|${e}`; if (!vistos.has(c)) { vistos.add(c); por(a.grupo, f.temporadas?.[a.temporada]?.[e], a.temporada, e); } }
+  const por = (k, x, t, e, mais) => { for (const [campo, texto] of Object.entries(faltaEm(x, e !== undefined))) l.push({ k, t, e, campo, texto, mais }); };
+  for (const it of B.itens) {
+    for (const k of it.chaves) { const f = B.fichas.get(k); if (f?.id) por(k, f); }
+    if (it.tipo === "serie") for (const v of it.videos) for (const k of new Set(v.versoes.map((a) => a.grupo))) for (const mais of [false, true]) {
+      const f = B.fichas.get(k), t = v.temporada, e = mais ? v.guia.mais : v.guia.n, c = `${k}|${t}|${e}|${mais}`; if (e === null || !f?.id || vistos.has(c)) continue;
+      vistos.add(c); por(k, (mais ? f.mais?.t : f.temporadas)?.[t]?.[e], t, e, mais);
+    }
   }
   return l;
 }
@@ -39,7 +41,11 @@ function guardar(lote, textos) {
     const f = B.fichas.get(p.k); if (!f?.id) return;
     const com = (x) => ({ ...x, pt2: { ...x.pt2, [p.campo]: conferir(p.texto, textos[i]) } });
     if (p.e === undefined) B.fichas.set(p.k, { ...com(f), traduzida: true });
-    else { const x = f.temporadas?.[p.t]?.[p.e]; if (!x) return; B.fichas.set(p.k, { ...f, traduzida: true, temporadas: { ...f.temporadas, [p.t]: { ...f.temporadas[p.t], [p.e]: com(x) } } }); }
+    else {
+      const de = p.mais ? f.mais?.t : f.temporadas, x = de?.[p.t]?.[p.e]; if (!x) return;
+      const novo = { ...de, [p.t]: { ...de[p.t], [p.e]: com(x) } };
+      B.fichas.set(p.k, { ...f, traduzida: true, ...(p.mais ? { mais: { ...f.mais, t: novo } } : { temporadas: novo }) });
+    }
     mexidas.add(p.k);
   });
   return Promise.all([...mexidas].map((k) => banco.gravarFicha(k, B.fichas.get(k))));

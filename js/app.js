@@ -29,7 +29,6 @@ function desenhar({ manter = false } = {}) {
   if (!mesma) { telas.editar(); rolagens[telaAtual] = rolagemAntes; temporada = null; eps.busca = ""; }
   telaAtual = chave;
   $$("#menu a").forEach((a) => { if (a.getAttribute("href") === (r ? "#/" + r : "#/")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-  $$("#lingua button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lingua === ajustes.sinopses));
   if (r !== "busca" && document.activeElement !== $("#busca")) $("#busca").value = "";
   let html, nome = "";
   const f = { ...filtros[r], rota: r };
@@ -108,7 +107,6 @@ document.addEventListener("click", async (e) => {
     case "chave": return abrirAjustes("chave");
     case "pasta": return trocar();
     case "perfis": return perfis.escolher();
-    case "lingua": if (ajustes.sinopses !== d.lingua || ajustes.titulos !== d.lingua) { ajustes.titulos = d.lingua; mudarLingua("sinopses", d.lingua); aviso(d.lingua === "pt" ? "Nomes e sinopses em português." : "Nomes e sinopses em inglês."); } return;
     case "arquivos": return trocar(true);
     case "instalar": convite.prompt(); await convite.userChoice; convite = null; return abrirAjustes();
     case "liberar": if (await liberar()) atualizar(); return;
@@ -234,7 +232,11 @@ function instalacao() {
 /* ---------- ajustes ---------- */
 function abrirAjustes(foco) {
   const d = $("#ajustes"), op = (n, l) => `<span class="escolha" role="group">${l.map(([v, t]) => `<label><input type="radio" name="${n}" value="${v}" ${ajustes[n] === v ? "checked" : ""}><span>${t}</span></label>`).join("")}</span>`;
+  const separado = ajustes.titulos !== ajustes.sinopses;
   d.innerHTML = `<header><h2>Ajustes</h2><button class="redondo" data-fechar aria-label="Fechar">${icone("fechar")}</button></header><div class="corpo">
+    <section id="a-lingua"><h3>Idioma deste perfil</h3><p class="par"><span>Nomes e sinopses</span><span class="escolha" role="group" aria-label="Nomes e sinopses">${[["pt", "Português"], ["en", "Inglês"]].map(([v, t]) => `<label><input type="radio" name="lingua" value="${v}" ${!separado && ajustes.sinopses === v ? "checked" : ""}><span>${t}</span></label>`).join("")}</span></p>
+      <details class="ajuda" ${separado ? "open" : ""}><summary>Escolher separado</summary><p class="par"><span>Nomes dos filmes e das séries</span>${op("titulos", [["pt", "Português"], ["en", "Inglês"], ["original", "Original"]])}</p><p class="par"><span>Episódios e sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p></details>
+      <p class="ajuda">O que só existe em inglês é traduzido aqui mesmo, sem enviar nada para fora.</p></section>
     <section><h3>Pasta dos vídeos</h3><p id="a-pasta"></p><div class="acoes"><button class="botao" data-acao="pasta">${icone("pasta")}${B.pasta ? "Trocar a pasta" : "Escolher a pasta"}</button>${pasta.suportado() ? "" : `<button class="botao" data-acao="arquivos">Escolher arquivos</button>`}${B.pasta && !B.pasta.mapa ? `<button class="botao" data-acao="atualizar">Procurar novidades</button>` : ""}</div>
       <p class="ajuda">${pasta.pc?.tablet ? "Trocou de cartão? Escolha a pasta de novo." : "Mudou de HD ou de computador? Escolha a pasta no lugar novo."} Capas, progresso e lista continuam valendo se os nomes forem os mesmos.</p></section>
     ${mudar.secao()}${tablet.secao()}
@@ -245,14 +247,13 @@ function abrirAjustes(foco) {
         <li>Copie a “Chave da API” (API Key), um código de 32 letras e números.</li>
         <li>Cole no campo acima e aperte Salvar. As capas começam a aparecer sozinhas.</li></ol></details>
       <p class="ajuda">${pasta.pc?.tablet ? "Só é preciso para buscar, com internet, capas de títulos que não vieram no cartão. A chave fica só neste tablet." : pasta.pc ? "A chave fica só neste programa." : "A chave fica só neste navegador. Em outro computador, cole de novo."}</p></section>
-    <section><h3>Idioma deste perfil</h3><p class="par"><span>Nomes dos filmes e das séries</span>${op("titulos", [["en", "Inglês"], ["pt", "Português"], ["original", "Original"]])}</p><p class="par"><span>Episódios e sinopses</span>${op("sinopses", [["pt", "Português"], ["en", "Inglês"]])}</p><p class="ajuda">O seletor do menu de cima troca os dois de uma vez. O que o TMDB não tem em português é traduzido do inglês aqui mesmo, sem enviar nada para fora.</p></section>
     <section><h3>Reprodução</h3><label class="par"><span>Tocar o próximo episódio sozinho</span><input type="checkbox" id="a-proximo" ${ajustes.proximo ? "checked" : ""}></label>
       ${pasta.pc ? `<p class="ajuda">Todos os formatos tocam dentro do programa. Quando o vídeo tem mais de um áudio, escolha qual ouvir no botão “Áudio”, no canto do vídeo. A escolha vale para a série toda.</p>` : pasta.temVLC() ? `<label class="campo" for="a-caminho">Caminho completo da pasta, para abrir no VLC</label><input id="a-caminho" value="${esc(ajustes.caminho)}" placeholder="D:\\Filmes" autocomplete="off" spellcheck="false">
       <p class="ajuda">O Chrome não toca alguns formatos (AVI, som AC-3 e DTS). Para esses, o site baixa uma lista que o <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> abre.</p>` : ""}</section>
     <section><h3>Usar sem internet</h3><p id="a-copia"></p><p class="ajuda">O TMDB só é procurado quando um título ainda não tem informação. Se ele não tiver a imagem, o site tira uma foto do próprio vídeo. Depois disso, capas, fotos, sinopses, a lista e o ponto em que cada perfil parou ficam neste aparelho${pasta.pc ? ", junto com os personagens dos avatares" : ""}.</p></section>
     ${instalacao()}
     <section><h3>Levar para outro computador</h3><div class="acoes"><button class="botao" id="a-exportar">Baixar backup</button><button class="botao" id="a-importar">Restaurar backup</button></div><p class="ajuda">Guarda todos os perfis, com progresso, lista e idiomas, e as correções. A chave do TMDB não vai no arquivo.</p></section>
-    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho. O site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB. Se você procurar um personagem para o avatar, o que digitar vai para o AniList.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. MENDES MTV ${VERSAO}.</p></section></div>`;
+    <section class="sobre"><h3>Privacidade</h3><p>Os vídeos nunca saem do aparelho. O site só tem permissão de leitura. Para achar capas e sinopses, o nome e o ano de cada título vão para a busca do TMDB. Quando falta a descrição de um episódio, o código público da série vai para o <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a>. Se você procurar um personagem para o avatar, o que digitar vai para o AniList.</p><p>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Parte das descrições de episódios vem do TVmaze (CC BY-SA). MENDES MTV ${VERSAO}.</p></section></div>`;
   estadoAjustes(); if (!d.open) d.showModal();
   if (foco === "chave") { $("#a-chave").focus(); $("#a-chave").closest("section").scrollIntoView({ block: "center" }); }
 }
@@ -275,7 +276,11 @@ $("#ajustes").addEventListener("submit", async (e) => {
 });
 $("#ajustes").addEventListener("change", (e) => {
   const i = e.target;
-  if (i.type === "radio") mudarLingua(i.name, i.value);
+  if (i.type === "radio") {
+    if (i.name === "lingua") ajustes.titulos = i.value;
+    mudarLingua(i.name === "lingua" ? "sinopses" : i.name, i.value);
+    $$("#a-lingua input").forEach((x) => { x.checked = x.name === "lingua" ? ajustes.titulos === ajustes.sinopses && x.value === ajustes.sinopses : x.value === ajustes[x.name]; });
+  }
   else if (i.id === "a-proximo") { ajustes.proximo = i.checked; salvarAjustes(); }
   else if (i.id === "a-caminho") { ajustes.caminho = i.value.trim().replace(/^["']|["']$/g, ""); salvarAjustes(); }
 });

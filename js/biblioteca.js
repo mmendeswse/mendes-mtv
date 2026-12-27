@@ -2,6 +2,8 @@
 import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
+import * as tvmaze from "./tvmaze.js";
+import { alinharTemporada, generico, noOutroGuia, temSinopse } from "./casar.js";
 import { interpretar, legendasDoVideo, normalizar, semExtensao, nomeDoDVD } from "./nomes.js";
 import { ajustes, progresso, lista, correcoes, visuais } from "./banco.js";
 
@@ -94,6 +96,9 @@ function montarFilme(it) {
 function montarEpisodios(it) {
   // a mesma escolha vale para os nomes e as sinopses dos episódios; em inglês, o seriado brasileiro continua com os nomes em português
   const mapa = new Map(), S = ajustes.sinopses, T = S === "pt" || (it.lingua === "pt" && ajustes.titulos !== "pt") ? "pt" : "en";
+  const guias = {};        // por temporada: em que número do TMDB está cada arquivo
+  for (const a of it.arquivos) if (a.tipo !== "filme" && a.episodios.length) (guias[a.temporada] ||= []).push({ e: a.episodios[0], nome: a.nomeEpisodio });
+  for (const t in guias) guias[t] = alinharTemporada(guias[t], it.ficha?.temporadas?.[t], it.ficha?.mais?.t[t]);
   for (let a of it.arquivos) {
     // arquivo com nome de filme que o TMDB diz ser seriado: entra na temporada 1, com o próprio nome
     if (a.tipo === "filme") a = { ...a, temporada: 1, episodios: [], nomeEpisodio: semExtensao(a.caminho.split("/").pop()) };
@@ -102,14 +107,16 @@ function montarEpisodios(it) {
     const antiga = a.grupo + (a.parte ? "|p" + a.parte : "");     // onde parou, de quando ainda contava como filme
     if (a.tipo === "filme" && it.arquivos.length === 1 && progresso[antiga]) progresso[`${a.grupo}|${k}`] ||= progresso[antiga];
     if (mapa.has(k)) { mapa.get(k).versoes.push(a); continue; }
-    const d = e !== null ? it.ficha?.temporadas?.[a.temporada]?.[e] : null, outra = (l) => (l === "pt" ? "en" : "pt");
-    const generico = (x) => !x || /^(epis[oó]dio|episode) \d+$/i.test(x);
-    const nomes = [T === "pt" && d?.pt2?.titulo, d?.[T]?.titulo, d?.[outra(T)]?.titulo, a.nomeEpisodio];
+    const eps = it.ficha?.temporadas?.[a.temporada], mais = it.ficha?.mais?.t[a.temporada], g = e !== null ? guias[a.temporada]?.get(e) : null, d = g?.n != null ? eps?.[g.n] : null;
+    const n2 = e !== null && !temSinopse(d) ? noOutroGuia({ e, nome: a.nomeEpisodio }, d, eps, mais) : null, x = n2 !== null ? mais[n2] : null, outra = (l) => (l === "pt" ? "en" : "pt");
+    const nomes = [T === "pt" && d?.pt2?.titulo, d?.[T]?.titulo, d?.[outra(T)]?.titulo].map((y) => (y && g?.parte ? `${y} (${g.parte})` : y));      // o TMDB tem as partes juntas
+    const doGuia = [T === "pt" && x?.pt2?.titulo, x?.en.titulo], doArquivo = a.nomeEpisodio && normalizar(a.nomeEpisodio) !== normalizar(x?.en.titulo) ? [a.nomeEpisodio] : [];
     mapa.set(k, {
       chave: `${a.grupo}|${k}`, item: it, arquivo: a, versoes: [a], temporada: a.temporada, episodio: e,
       numero: e === null ? "" : a.episodios.length > 1 ? `${e}–${a.episodios.at(-1)}` : String(e),
-      titulo: nomes.find((x) => !generico(x)) || (e !== null ? "Episódio " + e : nome),
-      sinopse: (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || "", foto: d?.foto || "", minutos: d?.minutos || 0
+      titulo: [...nomes, ...doArquivo, ...doGuia].find((y) => !generico(y)) || (e !== null ? "Episódio " + e : nome),
+      sinopse: (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || (S === "pt" && x?.pt2?.sinopse) || x?.en.sinopse || "",
+      foto: g?.parte ? "" : d?.foto || "", minutos: g?.parte ? 0 : d?.minutos || 0, guia: { n: d ? g.n : null, mais: n2 }
     });
   }
   // especiais por último
@@ -161,15 +168,31 @@ const outra = (f, certo, info) => !!certo && (f.id !== certo.id || (f.tipo || in
 function juntarGrupos() {
   const grupos = new Map();
   for (const f of infos) {
-    let g = grupos.get(f.grupo); if (!g) grupos.set(f.grupo, g = { info: f, temporadas: new Map() });
-    if (f.tipo === "serie" && f.episodios.length) g.temporadas.set(f.temporada, [...(g.temporadas.get(f.temporada) || []), f.episodios[0]]);
+    let g = grupos.get(f.grupo); if (!g) grupos.set(f.grupo, g = { info: f, temporadas: new Map(), nomes: new Map() });
+    if (f.tipo === "serie" && f.episodios.length) g.temporadas.set(f.temporada, [...(g.temporadas.get(f.temporada) || []), f.episodios[0]]), g.nomes.set(f.temporada, [...(g.nomes.get(f.temporada) || []), { e: f.episodios[0], nome: f.nomeEpisodio }]);
   }
   return grupos;
 }
-/** Temporadas que faltam na ficha, ou que ganharam no HD um episódio que a ficha ainda não tem. */
+/** Falta a descrição de algum episódio do HD nesta temporada da ficha? */
+function faltaSinopse(f, g, t) {
+  const l = g.nomes.get(t) || [], eps = f.temporadas?.[t], r = alinharTemporada(l, eps, f.mais?.t[t]);
+  return l.some((a) => !temSinopse(eps?.[r.get(a.e).n]));
+}
+/** Temporadas para procurar no outro guia: as que o TMDB deixou sem descrição. Confere de novo de tempos em tempos. */
+function faltaMais(f, g, tudo) {
+  if (!f.id || f.tipo === "filme") return [];
+  return [...g.nomes.keys()].filter((t) => t > 0 && f.temporadas?.[t] && faltaSinopse(f, g, t) && (!f.mais?.t[t] || tudo || Date.now() - f.mais.em > 3 * DIA));
+}
+/** As fichas novas da temporada, sem perder a tradução do que não mudou. */
+function juntarTemporada(velha, nova) {
+  const r = { ...velha, ...nova };
+  for (const n in nova) if (velha?.[n]?.pt2) { const v = velha[n], pt2 = {}; for (const c in v.pt2) if (v.en?.[c] === nova[n].en?.[c] && v.pt?.[c] === nova[n].pt?.[c]) pt2[c] = v.pt2[c]; r[n] = { ...nova[n], pt2 }; }
+  return r;
+}
+/** Temporadas que faltam na ficha, ou com episódio do HD que a ficha não tem ou tem sem descrição. */
 function faltaTemporada(f, g, tudo) {
   if (!f.id || f.tipo === "filme") return [];
-  return [...g.temporadas].filter(([t, eps]) => !f.temporadas?.[t] || (eps.some((e) => !f.temporadas[t][e]) && (tudo || Date.now() - (f.conferida?.[t] || f.em) > 7 * DIA))).map(([t]) => t);
+  return [...g.temporadas].filter(([t]) => !f.temporadas?.[t] || (faltaSinopse(f, g, t) && (tudo || Date.now() - (f.conferida?.[t] || f.em) > DIA))).map(([t]) => t);
 }
 /** Filme com a sequência ainda não buscada, ou que não aparece na coleção guardada (procura de novo depois de uma semana). */
 function faltaColecao(f, info, tudo) {
@@ -194,7 +217,7 @@ export async function completar({ tudo = false } = {}) {
   const fila = [];
   if (ajustes.chave && navigator.onLine !== false) for (const [k, g] of juntarGrupos()) {
     const f = B.fichas.get(k);
-    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length || faltaColecao(f, g.info, tudo) || faltaIdioma(f, g.info) || faltaLogos(f)) fila.push([k, g]);
+    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length || faltaMais(f, g, tudo).length || faltaColecao(f, g.info, tudo) || faltaIdioma(f, g.info) || faltaLogos(f)) fila.push([k, g]);
   }
   if (fila.length) {
     B.buscando = { feito: 0, total: fila.length }; B.parou = ""; avisar("estado");
@@ -220,8 +243,14 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
   }
   for (const t of faltaTemporada(f, g, tudo)) {
     const eps = await tmdb.temporada(f.id, t);
-    f = { ...f, temporadas: { ...f.temporadas, [t]: { ...f.temporadas?.[t], ...eps } }, conferida: { ...f.conferida, [t]: Date.now() } };
+    f = { ...f, temporadas: { ...f.temporadas, [t]: juntarTemporada(f.temporadas?.[t], eps) }, conferida: { ...f.conferida, [t]: Date.now() } };
   }
+  const mais = faltaMais(f, g, tudo);
+  if (mais.length) try {
+    const id = f.mais?.id || (await tvmaze.serie(await tmdb.codigos(f.id))), r = id ? await tvmaze.episodios(id) : {};
+    const t = { ...f.mais?.t }; for (const n of mais) t[n] = juntarTemporada(f.mais?.t[n], r[n] || {});
+    f = { ...f, mais: { id, em: Date.now(), t } };
+  } catch (e) { if (e.tipo) throw e; console.warn("TVmaze:", e); }        // fica para a próxima vez
   if (faltaColecao(f, g.info, tudo)) {
     if (f.colecao === undefined) f = { ...f, colecao: await tmdb.colecaoDe(f.id) };
     if (faltaColecao(f, g.info, tudo)) await pegarColecao(f.colecao);
