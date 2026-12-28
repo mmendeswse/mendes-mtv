@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import { alinharTemporada, corrida, emLinha, noOutroGuia, partir, generico } from "../js/casar.js";
+import { normalizar } from "../js/nomes.js"; import { alinharTemporada, corrida, emLinha, fichaDe, noOutroGuia, partir, generico } from "../js/casar.js";
 // Liga da Justiça, temporada 1: o TMDB junta as três partes do primeiro episódio e conta 24; os arquivos e o TVmaze contam 26
 const PARES = [["In Blackest Night", "Na Noite Mais Escura"], ["The Enemy Below", "Inimigo Submarino"], ["Paradise Lost", "Paraíso Perdido"], ["War World", "Planeta Arena"], ["The Brave and the Bold", "Corajosos e Ousados"], ["Fury", "Fúria"], ["Legends", "Lendas"], ["Injustice for All", "Injustiça Para Todos"], ["A Knight of Shadows", "Um Cavaleiro das Sombras"], ["Metamorphosis", "Metamorfose"]];
 const ing = [1, 2, 3].map((p) => `Secret Origins (${p})`), tmdb = { 1: { en: { titulo: "Secret Origins" }, pt: { titulo: "Origens secretas" } } }; let n = 2;
@@ -39,4 +39,25 @@ test("numeração corrida: a lista inteira vira uma só", () => {
   assert.deepEqual(Object.keys(emLinha({ 1: { 1: 1, 2: 1 }, 2: { 3: 1, 4: 1 } })), ["1", "2", "3", "4"]);
   assert.ok(corrida([1], [1, 120], 39)); assert.ok(corrida([0, 1], [291], 39));
   assert.ok(!corrida([1], [26], 24)); assert.ok(!corrida([1, 2], [120], 39)); assert.ok(!corrida([1], [3], 0));
+});
+// Hey Arnold!, temporada 2: cada arquivo tem duas histórias; o TMDB conta 37, uma a uma, e os arquivos são 19
+const ARNOLD = ["Save the Tree - New Teacher", "Helga's Love Potion - Gerald's Secret", "The Big Scoop - Harold's Kitty", "Longest Monday - Eugene's Pet", "Monkey Business - Big Caesar", "Ransom - Ms. Perfect", "Arnold Saves Sid - Hookey", "Freeze Frame - Phoebe Cheats", "Mud Bowl - Gerald Moves Out", "The High Life - Best Friends", "Arnold's Halloween", "Steely Phil - Quantity Time", "Eating Contest - Rhonda's Glasses", "Helga's Boyfriend - Crush on Teacher", "Hall Monitor - Harold's Bar Mitzvah", "Coach Wittenberg - Four-Eyed Jack", "Eugene Goes Bad - What's Opera, Arnold", "Tour de Pond - Teacher's Strike", "Runaway Float - Partners"];
+const LA = ["Save the Tree", "New Teacher", "Helga's Love Potion", "Gerald's Secret", "The Big Scoop", "Harold's Kitty", "Longest Monday", "Eugene's Pet", "Monkey Business", "Big Caesar", "Ransom", "Ms. Perfect", "Arnold's Halloween", "Arnold Saves Sid", "Hookey", "Freeze Frame", "Phoebe Cheats", "Mud Bowl", "Gerald Moves Out", "The High Life", "Best Friends", "Steely Phil", "Quantity Time", "Eating Contest", "Rhonda's Glasses", "Helga's Boyfriend", "Crush on Teacher", "Hall Monitor", "Harold's Bar Mitzvah", "Coach Wittenberg", "Four-Eyed Jack", "Eugene Goes Bad", "What's Opera, Arnold?", "Tour de Pond", "Teachers' Strike", "Runaway Float", "Partners"];
+const guia = (l) => Object.fromEntries(l.map((t, i) => [i + 1, { foto: `/${i + 1}.jpg`, minutos: 11, en: { titulo: t, sinopse: `S${i + 1}.` }, pt: { titulo: i ? t : "Salvem a árvore", sinopse: "" } }]));
+const arqs = (l) => l.map((nome, i) => ({ e: i + 1, nome }));
+test("duas histórias no arquivo e o TMDB com uma por número: os dois nomes e as duas sinopses", () => {
+  const eps = guia(LA), r = alinharTemporada(arqs(ARNOLD), eps), usados = [];
+  for (const [i, nome] of ARNOLD.entries()) { const d = fichaDe(eps, r.get(i + 1)); usados.push(...(r.get(i + 1).ns || [r.get(i + 1).n])); assert.equal(normalizar(d.en.titulo), normalizar(nome)); assert.equal(d.minutos, i === 10 ? 11 : 22); }
+  assert.deepEqual(usados.sort((a, b) => a - b), LA.map((_, i) => i + 1));
+  const d = fichaDe(eps, r.get(1)); assert.equal(d.en.titulo, "Save the Tree / New Teacher"); assert.equal(d.pt.titulo, "Salvem a árvore / New Teacher"); assert.equal(d.en.sinopse, "S1. S2."); assert.equal(d.foto, "/1.jpg");
+});
+test("um dos dois nomes escrito de outro jeito, ou sem par nenhum", () => {
+  const eps = guia(["Spelling Bee", "Pigeon Man", "Arnold the Tutor", "Gerald Comes Over", "Heat", "Snow"]);
+  const r = alinharTemporada(arqs(["Spelling Bee - Pigeon Man", "Tutoring Torvald - Gerald Comes Over", "Heat & Snow", "Nada - Disso"]), eps);
+  assert.deepEqual(r.get(2).ns, [3, 4]); assert.deepEqual(r.get(3).ns, [5, 6]); assert.equal(r.get(4).n, null);
+});
+test("traço que não separa histórias não muda nada", () => {
+  const eps = guia(["Pilot", "The Good, the Bad", "Rock - Paper"]), r = alinharTemporada(arqs(["Minha Série - Pilot", "The Good, the Bad", "Rock - Paper"]), eps);
+  for (const e of [1, 2, 3]) assert.deepEqual([r.get(e).n, r.get(e).ns], [e, undefined]);
+  const junto = guia(["Eating Contest / Rhonda's Glasses"]); assert.deepEqual(alinharTemporada(arqs(["Eating Contest - Rhonda's Glasses"]), junto).get(1), { n: 1, parte: 0 });
 });

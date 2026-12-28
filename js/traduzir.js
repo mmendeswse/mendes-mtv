@@ -25,8 +25,8 @@ function pendentes() {
   const por = (k, x, t, e, mais) => { for (const [campo, texto] of Object.entries(faltaEm(x, e !== undefined))) l.push({ k, t, e, campo, texto, mais }); };
   for (const it of B.itens) {
     for (const k of it.chaves) { const f = B.fichas.get(k); if (f?.id) por(k, f); }
-    if (it.tipo === "serie") for (const v of it.videos) for (const k of new Set(v.versoes.map((a) => a.grupo))) for (const mais of [false, true]) {
-      const f = B.fichas.get(k), t = v.temporada, e = mais ? v.guia.mais : v.guia.n, c = `${k}|${t}|${e}|${mais}`; if (e === null || !f?.id || vistos.has(c)) continue;
+    if (it.tipo === "serie") for (const v of it.videos) for (const k of new Set(v.versoes.map((a) => a.grupo))) for (const [mais, e] of [...v.guia.ns.map((n) => [false, n]), [true, v.guia.mais]]) {
+      const f = B.fichas.get(k), t = v.temporada, c = `${k}|${t}|${e}|${mais}`; if (e === null || !f?.id || vistos.has(c)) continue;
       vistos.add(c); por(k, (mais ? f.mais?.t : f.temporadas)?.[t]?.[e], t, e, mais);
     }
   }

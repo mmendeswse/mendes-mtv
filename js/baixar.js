@@ -35,7 +35,7 @@ export function perguntas(v) {
   const it = v.item, f = it.ficha, a = v.arquivo; if (v.parte || a.episodios?.length > 1) return [];      // meio filme ou dois episódios juntos: só a impressão digital serve
   if (it.tipo !== "serie") return [f?.id ? { tmdb_id: f.id } : { query: it.titulo, ...(it.ano ? { year: it.ano } : {}), type: "movie" }];
   if (v.episodio === null || v.episodio === undefined) return [];
-  const quem = f?.id ? { parent_tmdb_id: f.id } : { query: it.titulo }, n = [...new Set([v.guia?.n, v.episodio].filter((x) => x !== null && x !== undefined))];
+  const quem = f?.id ? { parent_tmdb_id: f.id } : { query: it.titulo }, n = [...new Set([v.guia?.ns?.length > 1 ? null : v.guia?.n, v.episodio].filter((x) => x !== null && x !== undefined))];
   return n.map((e) => ({ ...quem, season_number: v.temporada, episode_number: +e }));
 }
 const pontos = (x, nome) => {
