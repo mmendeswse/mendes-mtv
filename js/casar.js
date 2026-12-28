@@ -26,11 +26,34 @@ function achar(nome, idx, e) {
   const j = parte ? so(idx.exato.get(base + "|0")) : so(idx.base.get(base));
   return j === null ? null : { n: j, parte };
 }
-/** arquivos: [{ e, nome }] de uma temporada. Devolve Map de e para { n, parte }; sem nada no guia, n é null. */
+/** Duas histórias num arquivo só ("Save the Tree - New Teacher") que o guia conta separadas: os números delas, ou null. */
+function historias(nome, idx) {
+  const um = (x) => { const r = achar(x, idx, null); return r && !r.parte ? r.n : null; };
+  // o próprio nome pode ter vírgula ou traço ("Eugene Goes Bad - What's Opera, Arnold"): tenta cada corte
+  const p = String(nome || "").split(/(\s+[-–—\/+&|]\s+|\s*[,;\/]\s+)/); if (p.length < 3 || p.length > 15) return null;
+  const daqui = (i) => {
+    if (i >= p.length) return [];
+    for (let j = p.length; j > i; j -= 2) { const n = i === 0 && j === p.length ? null : um(p.slice(i, j).join("")); if (n === null) continue; const resto = daqui(j + 1); if (resto && !resto.includes(n)) return [n, ...resto]; }
+    return null;
+  };
+  return daqui(0);
+}
+/** Um dos nomes está escrito de outro jeito no guia: vale o vizinho do que foi achado, se nenhum outro arquivo é dono dele. */
+function metade(nome, idx, eps, donos) {
+  const p = String(nome || "").split(/\s+[-–—\/]\s+/); if (p.length !== 2) return null;
+  const [a, b] = p.map((x) => { const r = achar(x, idx, null); return r && !r.parte ? r.n : null; }), livre = (n) => eps?.[n] && !donos.has(n);
+  return a !== null && b === null && livre(a + 1) ? [a, a + 1] : b !== null && a === null && livre(b - 1) ? [b - 1, b] : null;
+}
+/** arquivos: [{ e, nome }] de uma temporada. Devolve Map de e para { n, parte }; sem nada no guia, n é null. Com ns, o arquivo junta esses números do guia. */
 export function alinhar(arquivos, eps) {
-  const idx = indice(eps), r = new Map(), l = [...arquivos].sort((a, b) => a.e - b.e);
-  for (const a of l) { const x = achar(a.nome, idx, a.e); if (x) r.set(a.e, x); }
-  const certos = [...r].map(([e, x]) => [e, x.n - e]), usados = new Set([...r.values()].map((x) => x.n));
+  const idx = indice(eps), r = new Map(), l = [...arquivos].sort((a, b) => a.e - b.e); let pares = 0;
+  for (const a of l) { const x = achar(a.nome, idx, a.e); if (x) { r.set(a.e, x); continue; } const ns = historias(a.nome, idx); if (ns) { r.set(a.e, { n: ns[0], parte: 0, ns }); pares++; } }
+  if (pares > 1) {        // o guia divide os episódios desta temporada: o número do arquivo não diz nada lá
+    const donos = new Set([...r.values()].flatMap((x) => x.ns || [x.n]));
+    for (const a of l) if (!r.has(a.e)) { const ns = metade(a.nome, idx, eps, donos); for (const n of ns || []) donos.add(n); r.set(a.e, ns ? { n: ns[0], parte: 0, ns } : { n: null, parte: 0 }); }
+    return r;
+  }
+  const certos = [...r].map(([e, x]) => [e, x.n - e]), usados = new Set([...r.values()].flatMap((x) => x.ns || [x.n]));
   for (const a of l) if (!r.has(a.e)) {
     // sem nome que ajude: segue a diferença dos vizinhos, se os dois mais próximos concordam
     const antes = certos.filter(([e]) => e < a.e).slice(-2), depois = certos.filter(([e]) => e > a.e).slice(0, 2);
@@ -64,5 +87,12 @@ export function emLinha(porTemporada) {
     base = seguida ? ns.at(-1) : base + ns.at(-1);
   }
   return r;
+}
+/** O que o guia tem para o arquivo; quando ele junta episódios, os nomes ficam com " / " e as sinopses em sequência. g: o que o alinhamento devolveu. */
+export function fichaDe(eps, g) {
+  if (g?.n == null) return null; const l = (g.ns || [g.n]).map((n) => eps?.[n]).filter(Boolean); if (l.length < 2) return l[0] || null;
+  const nome = (x, ls) => ls.map((k) => x[k]?.titulo).find((y) => !generico(y)) || "", texto = (x, ls) => ls.map((k) => x[k]?.sinopse?.trim()).find(Boolean) || "";
+  const junto = (...ls) => { const ns = l.map((x) => nome(x, ls)); return { titulo: ns.every(Boolean) ? ns.join(" / ") : "", sinopse: l.map((x) => texto(x, ls)).filter(Boolean).join(" ") }; };
+  return { foto: l.find((x) => x.foto)?.foto || "", minutos: l.reduce((s, x) => s + (x.minutos || 0), 0), data: l[0].data || "", pt: junto("pt", "en"), en: junto("en", "pt"), ...(l.some((x) => x.pt2) ? { pt2: junto("pt2", "pt", "en") } : {}) };
 }
 export const temSinopse = (d) => !!(d?.pt?.sinopse?.trim() || d?.en?.sinopse?.trim());

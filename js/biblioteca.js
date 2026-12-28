@@ -3,7 +3,7 @@ import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as tvmaze from "./tvmaze.js";
-import { alinharTemporada, corrida, emLinha, generico, noOutroGuia, temSinopse } from "./casar.js";
+import { alinharTemporada, corrida, emLinha, fichaDe, generico, noOutroGuia, temSinopse } from "./casar.js";
 import { interpretar, legendasDoVideo, normalizar, semExtensao, nomeDoDVD } from "./nomes.js";
 import { ajustes, progresso, lista, correcoes, visuais } from "./banco.js";
 
@@ -107,7 +107,7 @@ function montarEpisodios(it) {
     const antiga = a.grupo + (a.parte ? "|p" + a.parte : "");     // onde parou, de quando ainda contava como filme
     if (a.tipo === "filme" && it.arquivos.length === 1 && progresso[antiga]) progresso[`${a.grupo}|${k}`] ||= progresso[antiga];
     if (mapa.has(k)) { mapa.get(k).versoes.push(a); continue; }
-    const eps = it.ficha?.temporadas?.[a.temporada], mais = it.ficha?.mais?.t[a.temporada], g = e !== null ? guias[a.temporada]?.get(e) : null, d = g?.n != null ? eps?.[g.n] : null;
+    const eps = it.ficha?.temporadas?.[a.temporada], mais = it.ficha?.mais?.t[a.temporada], g = e !== null ? guias[a.temporada]?.get(e) : null, d = fichaDe(eps, g);
     const n2 = e !== null && !temSinopse(d) ? noOutroGuia({ e, nome: a.nomeEpisodio }, d, eps, mais) : null, x = n2 !== null ? mais[n2] : null, outra = (l) => (l === "pt" ? "en" : "pt");
     const nomes = [T === "pt" && d?.pt2?.titulo, d?.[T]?.titulo, d?.[outra(T)]?.titulo].map((y) => (y && g?.parte ? `${y} (${g.parte})` : y));      // o TMDB tem as partes juntas
     const doGuia = [T === "pt" && x?.pt2?.titulo, x?.en.titulo], doArquivo = a.nomeEpisodio && normalizar(a.nomeEpisodio) !== normalizar(x?.en.titulo) ? [a.nomeEpisodio] : [];
@@ -116,7 +116,7 @@ function montarEpisodios(it) {
       numero: e === null ? "" : a.episodios.length > 1 ? `${e}–${a.episodios.at(-1)}` : String(e),
       titulo: [...nomes, ...doArquivo, ...doGuia].find((y) => !generico(y)) || (e !== null ? "Episódio " + e : nome),
       sinopse: (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || (S === "pt" && x?.pt2?.sinopse) || x?.en.sinopse || "",
-      foto: g?.parte ? "" : d?.foto || "", minutos: g?.parte ? 0 : d?.minutos || 0, guia: { n: d ? g.n : null, mais: n2 }
+      foto: g?.parte ? "" : d?.foto || "", minutos: g?.parte ? 0 : d?.minutos || 0, guia: { n: d ? g.n : null, ns: d ? g.ns || [g.n] : [], mais: n2 }
     });
   }
   // especiais por último
@@ -176,7 +176,7 @@ function juntarGrupos() {
 /** Falta a descrição de algum episódio do HD nesta temporada da ficha? */
 function faltaSinopse(f, g, t) {
   const l = g.nomes.get(t) || [], eps = f.temporadas?.[t], r = alinharTemporada(l, eps, f.mais?.t[t]);
-  return l.some((a) => !temSinopse(eps?.[r.get(a.e).n]));
+  return l.some((a) => !temSinopse(fichaDe(eps, r.get(a.e))));
 }
 /** Temporadas para procurar no outro guia: as que o TMDB deixou sem descrição. Confere de novo de tempos em tempos. */
 function faltaMais(f, g, tudo) {
