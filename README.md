@@ -95,7 +95,8 @@ prévia do próprio vídeo, sem som até você ligar. A prévia não muda o pont
 ### Sequências
 
 Filme que faz parte de uma sequência ganha um selo na capa, como **Parte 2 de 3**. Na página dele, **Ordem para assistir** mostra a
-coleção toda na ordem de lançamento, com o que já foi visto e o que não está no HD.
+coleção toda na ordem de lançamento, com o que já foi visto e o que não está no HD. Nas listas, os filmes da sequência ficam juntos e na
+ordem: o primeiro, o segundo, o terceiro. Só ao escolher a ordem por ano vale o ano de cada um.
 
 ### Sem internet
 

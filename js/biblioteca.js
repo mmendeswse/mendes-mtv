@@ -31,6 +31,16 @@ function interpretarTudo() {
 const legivel = (n) => (n && !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(n) ? n : "");
 const VAZIA = { titulo: "", sinopse: "", poster: "", slogan: "", logo: "" };
 const ordem = (a, b) => a.titulo.localeCompare(b.titulo, "pt-BR", { numeric: true, sensitivity: "base" });
+/** A mesma lista, com os filmes de cada sequência juntos e na ordem de assistir, no lugar do que vinha antes. */
+export function emSequencia(itens) {
+  const grupos = new Map(), r = [];
+  for (const i of itens) {
+    const k = i.colecao && i.ficha.colecao; if (!k) { r.push([i]); continue; }
+    if (!grupos.has(k)) { grupos.set(k, []); r.push(grupos.get(k)); } grupos.get(k).push(i);
+  }
+  for (const g of grupos.values()) g.sort((a, b) => a.colecao.parte - b.colecao.parte);
+  return r.flat();
+}
 
 export function montar() {
   const grupos = new Map();
@@ -42,7 +52,7 @@ export function montar() {
     if (f.tipo === "serie") it.tipo = "serie";
     it.chaves.add(f.grupo); it.arquivos.push(f); it.adicionado = Math.max(it.adicionado, f.data || 0);
   }
-  B.itens = [...grupos.values()].map(vestir).sort(ordem);
+  B.itens = emSequencia([...grupos.values()].map(vestir).sort(ordem));
   B.porId = new Map(B.itens.map((i) => [i.id, i]));
 }
 
@@ -313,7 +323,7 @@ export function alternarLista(it) {
   if (naLista(it)) for (const k of it.chaves) delete lista[k]; else lista[[...it.chaves][0]] = Date.now();
   banco.salvarLista(); return naLista(it);
 }
-export const minhaLista = () => B.itens.filter(naLista).sort((a, b) => Math.max(...[...b.chaves].map((k) => lista[k] || 0)) - Math.max(...[...a.chaves].map((k) => lista[k] || 0)));
+export const minhaLista = () => emSequencia(B.itens.filter(naLista).sort((a, b) => Math.max(...[...b.chaves].map((k) => lista[k] || 0)) - Math.max(...[...a.chaves].map((k) => lista[k] || 0))));
 
 export const seguinte = (v) => { const l = v.item.videos, p = l[l.indexOf(v) + 1]; return p && (v.item.tipo === "serie" || (v.parte && p.parte > v.parte)) ? p : null; };
 /** O que tocar ao apertar "Assistir": o que ficou no meio, ou o próximo depois do último visto. */
