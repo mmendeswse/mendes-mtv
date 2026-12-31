@@ -8,6 +8,7 @@ import { converter, entende, nomear } from "./conversa.js";
 import { lerAudios, comAudio, comum } from "./faixas.js";
 import * as bib from "./biblioteca.js";
 import * as busca from "./baixar.js";
+import { pausado } from "./telas.js";
 
 let a = null;      // sessão atual: { v, url, falas, ... }
 const caixa = () => $("#player");
@@ -19,7 +20,7 @@ export async function tocar(v, { doInicio = false } = {}) {
   const sig = { signal: eu.corte.signal };
   p.hidden = false; document.body.classList.add("tocando");
   p.innerHTML = `
-    ${pc?.tablet ? '<div class="tela"></div>' : '<video playsinline preload="auto"></video>'}<div class="falas" aria-live="off"></div><div class="girando" hidden></div>
+    ${pc?.tablet ? '<div class="tela"></div>' : '<video playsinline preload="auto"></video>'}<div class="falas" aria-live="off"></div><div class="girando" hidden></div><div class="p-parado" hidden></div>
     <div class="p-topo"><button class="redondo" data-p="sair" aria-label="Voltar">${icone("voltar")}</button>
       <div><strong>${esc(it.titulo)}</strong><span>${esc(it.tipo === "serie" ? `${v.sub} · ${v.titulo}` : v.sub)}</span></div></div>
     <div class="p-base"><div class="p-linha"><input class="p-tempo" type="range" min="0" max="1" step="any" value="0" aria-label="Posição"><output class="p-dica" hidden></output></div>
@@ -42,9 +43,11 @@ export async function tocar(v, { doInicio = false } = {}) {
     if (b) return comando(b.dataset.p, b);
     if (e.target === video || e.target.closest(".falas")) { if (!$(".p-menu", p).hidden) menu(false); else if (!pc?.tablet) comando("play"); else if (!eu.quieto) p.classList.add("quieto"); }       // no tablet, tocar na tela mostra e esconde os botões
   }, sig);
-  p.addEventListener("touchstart", () => { eu.quieto = p.classList.contains("quieto"); }, { ...sig, capture: true, passive: true });
+  p.addEventListener("touchstart", () => { eu.quieto = p.classList.contains("quieto") || p.classList.contains("parado"); }, { ...sig, capture: true, passive: true });
   p.addEventListener("dblclick", (e) => { if (e.target === video) comando(!pc?.tablet ? "tela" : e.clientX < innerWidth / 2 ? "re" : "av"); }, sig);
-  for (const ev of ["mousemove", "touchstart", "keydown", "focusin"]) p.addEventListener(ev, acordar, sig);
+  for (const ev of ["touchstart", "keydown", "focusin"]) p.addEventListener(ev, acordar, sig);
+  // quando a tela muda debaixo do mouse parado, o Chrome avisa que ele "mexeu", no mesmo lugar
+  p.addEventListener("mousemove", (e) => { const onde = e.screenX + "," + e.screenY; if (onde !== eu.mouse) { eu.mouse = onde; acordar(); } }, sig);
   document.addEventListener("keydown", teclado, sig);
   window.addEventListener("pagehide", guardar, sig);
 
@@ -160,10 +163,19 @@ function guardar() { const { v, video } = a || {}; if (video?.duration && isFini
 
 if (pc?.tablet) globalThis.mendesGuardar = () => { if (a) guardar(); };       // o aplicativo chama quando sai da frente
 
-let dorme;
+const PARADO = 2 * 60000;                            // pausado este tempo, sem ninguém mexer: mostra o que está passando
+let dorme, espera;
 function acordar() {
-  const p = caixa(); p.classList.remove("quieto"); clearTimeout(dorme);
+  const p = caixa(); p.classList.remove("quieto", "parado"); clearTimeout(dorme); clearTimeout(espera);
+  const t = $(".p-parado", p); if (t) t.hidden = true;
+  if (a?.video.paused) espera = setTimeout(mostrarParado, PARADO);
   dorme = setTimeout(() => { if (a && !a.video.paused && $(".p-menu", p).hidden) p.classList.add("quieto"); }, 2800);
+}
+
+function mostrarParado() {
+  const p = caixa(); if (!a || !a.video.paused || a.video.ended || !$(".p-painel", p).hidden) return;
+  if (!$(".p-menu", p).hidden || document.querySelector("dialog[open]")) { espera = setTimeout(mostrarParado, PARADO); return; }
+  const t = $(".p-parado", p); t.innerHTML = pausado(a.v, a.video.duration); t.hidden = false; p.classList.add("parado");
 }
 
 function comando(c, b) {
@@ -376,7 +388,7 @@ const irPara = (v) => { if (v) location.replace(endereco(v)); };
 function sair() { location.hash = "#/titulo/" + encodeURIComponent(a.v.item.id); }
 export function fechar() {
   if (!a) { const p = caixa(); if (!p.hidden) { p.hidden = true; p.innerHTML = ""; document.body.classList.remove("tocando"); } return; }
-  guardar(); clearTimeout(dorme); a.corte.abort(); a.conv?.fechar();
+  guardar(); clearTimeout(dorme); clearTimeout(espera); a.corte.abort(); a.conv?.fechar();
   if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
   a.video.pause(); a.video.removeAttribute("src"); a.video.load(); if (a.url) URL.revokeObjectURL(a.url);
   a = null;
