@@ -91,6 +91,8 @@ export async function ficha(tipo, id) {
   };
 }
 export const estudioDe = async (tipo, id) => estudio(await pedir(`/${rotaTipo(tipo)}/${id}`, { language: "pt-BR" }));
+/** Só a sinopse em português, que o TMDB pode ter recebido depois. */
+export const sinopseDe = async (tipo, id) => (await pedir(`/${rotaTipo(tipo)}/${id}`, { language: "pt-BR" }))?.overview?.trim() || "";
 /** Só o idioma original, para fichas guardadas antes de o site precisar dele. */
 export const idiomaDe = async (tipo, id) => (await pedir(`/${rotaTipo(tipo)}/${id}`, { language: "pt-BR" }))?.original_language || "";
 /** As capas que o TMDB tem: primeiro as brasileiras, depois em português, inglês, idioma original e sem texto. */

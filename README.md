@@ -59,7 +59,8 @@ próprio aparelho, sem enviar nada para fora, com o tradutor do Firefox (licenç
 ### Descrições dos episódios
 
 O episódio é reconhecido primeiro pelo **nome** que está no arquivo, e depois pelo número: em algumas séries o TMDB junta episódios duplos e
-a contagem muda. Arquivos com numeração corrida, como "Dragon Ball Z 120", também são achados. Se faltar a descrição, o site procura de novo no TMDB e depois no [TVmaze](https://www.tvmaze.com) (dados CC BY-SA).
+a contagem muda. Arquivos com numeração corrida, como "Dragon Ball Z 120", também são achados. Quando o episódio não tem nome em lugar nenhum, ou o arquivo só traz o ano, o nome
+sai do começo da descrição dele (`js/titulo.js`). Se faltar a descrição, o site procura de novo no TMDB e depois no [TVmaze](https://www.tvmaze.com) (dados CC BY-SA).
 
 ### Onde colocar a chave do TMDB
 
