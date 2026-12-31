@@ -75,6 +75,16 @@ export function noOutroGuia({ e, nome }, d, eps, mais) {
   const mesma = Object.keys(eps || {}).length === Object.keys(mais).length;      // só pelo número, se a contagem for a mesma ou o TMDB nem tiver o episódio
   return mais[e] && (mesma || !eps?.[e]) ? e : null;
 }
+/** O ano que aparece no lugar do nome em todos os arquivos da temporada ("S01E11 - 1988"), ou 0. */
+export function anoDosNomes(arquivos) {
+  const anos = new Set(arquivos.map((a) => (/^[\s(]*((?:19|20)\d\d)[\s)]*$/.exec(a.nome || "") || [])[1] || ""));
+  return anos.size === 1 ? +[...anos][0] : 0;
+}
+/** Em que temporada do guia está a temporada t da pasta, que é daquele ano. Sem uma única desse ano, continua a mesma. */
+export function temporadaDoAno(anos, t, ano) {
+  if (anos[t] === ano) return t;
+  const l = Object.keys(anos).filter((n) => anos[n] === ano); return l.length === 1 ? +l[0] : t;
+}
 /** Os arquivos contam a série toda de 1 em diante ("Dragon Ball Z 120"), e o guia divide em temporadas? Só com folga: um ou dois a mais é episódio duplo. */
 export const corrida = (temporadas, numeros, naPrimeira) => naPrimeira > 0 && temporadas.every((t) => t === 0 || t === 1) && Math.max(0, ...numeros) > naPrimeira * 1.5;
 /** { temporada: { número: ficha } } vira uma lista só, contada de 1 em diante, sem os especiais. */

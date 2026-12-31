@@ -120,6 +120,8 @@ export async function colecao(id, hoje = new Date().toISOString().slice(0, 10)) 
 }
 /** Os números das temporadas, sem os especiais. */
 export const listaTemporadas = async (id) => ((await pedir(`/tv/${id}`, { language: "pt-BR" }))?.seasons || []).filter((s) => s.season_number > 0 && s.episode_count).map((s) => s.season_number);
+/** { número da temporada: ano em que começou }, sem os especiais. */
+export const anosDasTemporadas = async (id) => Object.fromEntries(((await pedir(`/tv/${id}`, { language: "pt-BR" }))?.seasons || []).filter((s) => s.season_number > 0 && s.episode_count && s.air_date).map((s) => [s.season_number, +s.air_date.slice(0, 4)]));
 /** Os códigos da série em outros guias. */
 export const codigos = async (id) => { const r = await pedir(`/tv/${id}/external_ids`); return { tvdb: r?.tvdb_id || "", imdb: r?.imdb_id || "" }; };
 export async function temporada(id, n) {
