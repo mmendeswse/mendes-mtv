@@ -3,8 +3,9 @@ import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as tvmaze from "./tvmaze.js";
+import { pelaData } from "./exibido.js";
 import { soNumero, tituloDe } from "./titulo.js";
-import { alinharTemporada, corrida, emLinha, fichaDe, generico, noOutroGuia, temSinopse } from "./casar.js";
+import { alinharTemporada, anoDosNomes, corrida, emLinha, fichaDe, generico, noOutroGuia, temSinopse, temporadaDoAno } from "./casar.js";
 import { interpretar, legendasDoVideo, normalizar, semExtensao, nomeDoDVD } from "./nomes.js";
 import { ajustes, progresso, lista, correcoes, visuais } from "./banco.js";
 
@@ -122,14 +123,15 @@ function montarEpisodios(it) {
     const n2 = e !== null && !temSinopse(d) ? noOutroGuia({ e, nome: a.nomeEpisodio }, d, eps, mais) : null, x = n2 !== null ? mais[n2] : null, outra = (l) => (l === "pt" ? "en" : "pt");
     const nomes = [T === "pt" && d?.pt2?.titulo, d?.[T]?.titulo, d?.[outra(T)]?.titulo].map((y) => (y && g?.parte ? `${y} (${g.parte})` : y));      // o TMDB tem as partes juntas
     const doGuia = [T === "pt" && x?.pt2?.titulo, x?.en.titulo], so = soNumero(a.nomeEpisodio), doArquivo = a.nomeEpisodio && !so && normalizar(a.nomeEpisodio) !== normalizar(x?.en.titulo) ? [a.nomeEpisodio] : [];
-    const sinopse = (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || (S === "pt" && x?.pt2?.sinopse) || x?.en.sinopse || "";
-    // sem nome em lugar nenhum: o nome sai da descrição; sem descrição, fica o número, com o ano que estiver no arquivo
-    const semNome = () => (e === null ? nome : tituloDe(sinopse) || "Episódio " + e + (so && /^(19|20)\d\d$/.test(a.nomeEpisodio) ? ` (${a.nomeEpisodio})` : ""));
+    const achada = (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || (S === "pt" && x?.pt2?.sinopse) || x?.en.sinopse || "", data = achada ? null : pelaData(d?.data, S);
+    const sinopse = achada || data?.sinopse || "";
+    // sem nome em lugar nenhum: o nome sai da descrição; sem descrição, a data em que passou; sem ela, o número, com o ano que estiver no arquivo
+    const semNome = () => (e === null ? nome : tituloDe(achada) || data?.titulo || "Episódio " + e + (so && /^(19|20)\d\d$/.test(a.nomeEpisodio) ? ` (${a.nomeEpisodio})` : ""));
     mapa.set(k, {
       chave: `${a.grupo}|${k}`, item: it, arquivo: a, versoes: [a], temporada: a.temporada, episodio: e,
       numero: e === null ? "" : a.episodios.length > 1 ? `${e}–${a.episodios.at(-1)}` : String(e),
       titulo: [...nomes, ...doArquivo, ...doGuia].find((y) => !generico(y)) || semNome(),
-      sinopse, foto: g?.parte ? "" : d?.foto || "", minutos: g?.parte ? 0 : d?.minutos || 0, guia: { n: d ? g.n : null, ns: d ? g.ns || [g.n] : [], mais: n2 }
+      sinopse, soData: !!data, foto: g?.parte ? "" : d?.foto || "", minutos: g?.parte ? 0 : d?.minutos || 0, guia: { n: d ? g.n : null, ns: d ? g.ns || [g.n] : [], mais: n2 }
     });
   }
   // especiais por último
@@ -204,10 +206,12 @@ function juntarTemporada(velha, nova) {
   for (const n in nova) if (velha?.[n]?.pt2) { const v = velha[n], pt2 = {}; for (const c in v.pt2) if (v.en?.[c] === nova[n].en?.[c] && v.pt?.[c] === nova[n].pt?.[c]) pt2[c] = v.pt2[c]; r[n] = { ...nova[n], pt2 }; }
   return r;
 }
+/** O ano que está nos arquivos da temporada ainda não foi comparado com o guia. */
+const faltaAno = (f, g, t) => { const ano = anoDosNomes(g.nomes.get(t) || []); return !!ano && f.guias?.[t]?.ano !== ano; };
 /** Temporadas que faltam na ficha, ou com episódio do HD que a ficha não tem ou tem sem descrição. */
 function faltaTemporada(f, g, tudo) {
   if (!f.id || f.tipo === "filme") return [];
-  return [...g.temporadas].filter(([t]) => !f.temporadas?.[t] || (faltaSinopse(f, g, t) && (tudo || emLinhaAgora(f, g, t) || Date.now() - (f.conferida?.[t] || f.em) > DIA))).map(([t]) => t);
+  return [...g.temporadas].filter(([t]) => !f.temporadas?.[t] || faltaAno(f, g, t) || (faltaSinopse(f, g, t) && (tudo || emLinhaAgora(f, g, t) || Date.now() - (f.conferida?.[t] || f.em) > DIA))).map(([t]) => t);
 }
 /** Filme com a sequência ainda não buscada, ou que não aparece na coleção guardada (procura de novo depois de uma semana). */
 function faltaColecao(f, info, tudo) {
@@ -259,8 +263,14 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
     f = (alvo && (await tmdb.ficha(alvo.tipo, alvo.id))) || { id: null, em: Date.now(), busca: BUSCA };
   }
   for (const t of faltaTemporada(f, g, tudo)) {
-    let eps = await tmdb.temporada(f.id, t);
-    if (t === 1 && corrida([...g.temporadas.keys()], g.temporadas.get(1), Object.keys(eps).length)) {
+    const ano = anoDosNomes(g.nomes.get(t) || []);
+    if (faltaAno(f, g, t)) {        // "S01E11 - 1988": a temporada 1 da pasta é a de 1988, que no guia pode ser a 12
+      const n = ano === f.ano ? t : temporadaDoAno(await tmdb.anosDasTemporadas(f.id), t, ano);        // o ano da série costuma vir em todos os arquivos: não diz a temporada
+      if (n !== t) { const { [t]: _, ...velhas } = f.temporadas || {}, { [t]: __, ...mais } = f.mais?.t || {}; f = { ...f, temporadas: velhas, ...(f.mais ? { mais: { ...f.mais, t: mais } } : {}) }; }
+      f = { ...f, guias: { ...f.guias, [t]: { ano, n } } };
+    }
+    const noGuia = (ano && f.guias?.[t]?.n) || t; let eps = await tmdb.temporada(f.id, noGuia);
+    if (t === 1 && noGuia === 1 && corrida([...g.temporadas.keys()], g.temporadas.get(1), Object.keys(eps).length)) {
       const todas = { 1: eps }; for (const n of await tmdb.listaTemporadas(f.id)) todas[n] ||= await tmdb.temporada(f.id, n);
       eps = emLinha(todas); f = { ...f, corrida: true, ...(f.mais ? { mais: { ...f.mais, em: 0 } } : {}) };
     }
@@ -270,7 +280,7 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
   if (mais.length) try {
     const id = f.mais?.id || (await tvmaze.serie(await tmdb.codigos(f.id))), r = id ? await tvmaze.episodios(id) : {};
     if (r[1] && corrida([...g.temporadas.keys()], g.temporadas.get(1) || [], Object.keys(r[1]).length)) r[1] = emLinha(r);
-    const t = { ...f.mais?.t }; for (const n of mais) t[n] = juntarTemporada(f.mais?.t[n], r[n] || {});
+    const t = { ...f.mais?.t }; for (const n of mais) t[n] = juntarTemporada(f.mais?.t[n], r[f.guias?.[n]?.n || n] || {});
     f = { ...f, mais: { id, em: Date.now(), t } };
   } catch (e) { if (e.tipo) throw e; console.warn("TVmaze:", e); }        // fica para a próxima vez
   if (faltaColecao(f, g.info, tudo)) {

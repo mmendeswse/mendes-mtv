@@ -66,7 +66,7 @@ export const botaoLista = (it, redondo = false) => { const s = bib.naLista(it); 
 
 /** O que está passando, por cima do vídeo pausado (js/player.js). segundos: a duração do arquivo aberto. */
 export function pausado(v, segundos) {
-  const it = v.item, serie = it.tipo === "serie", min = Math.round((segundos > 0 && isFinite(segundos) ? segundos : bib.tamanho(v)) / 60) || (serie ? 0 : it.minutos), texto = (serie && v.sinopse) || it.sinopse;
+  const it = v.item, serie = it.tipo === "serie", min = Math.round((segundos > 0 && isFinite(segundos) ? segundos : bib.tamanho(v)) / 60) || (serie ? 0 : it.minutos), texto = (serie && !v.soData && v.sinopse) || it.sinopse;
   const linha = [it.ano, min ? duracao(min) : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("") + (it.nota ? `<b class="nota">★ ${it.nota.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</b>` : "") + (it.classificacao ? `<span class="idade i${esc(it.classificacao.replace(/\W/g, ""))}">${esc(it.classificacao)}</span>` : "");
   return `${nomeGrande(it, "h2")}${serie ? `<p class="qual"><b>${esc(codigoDe(v))}</b> ${esc(v.titulo)}</p>` : ""}${linha ? `<p class="selos">${linha}</p>` : ""}${texto ? `<p class="sinopse">${esc(texto)}</p>` : ""}`;
 }
