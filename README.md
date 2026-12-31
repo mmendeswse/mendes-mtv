@@ -60,7 +60,7 @@ próprio aparelho, sem enviar nada para fora, com o tradutor do Firefox (licenç
 
 O episódio é reconhecido primeiro pelo **nome** que está no arquivo, e depois pelo número: em algumas séries o TMDB junta episódios duplos e
 a contagem muda. Arquivos com numeração corrida, como "Dragon Ball Z 120", também são achados. Se os arquivos de uma temporada trazem só o ano no nome ("S01E11 - 1988"), vale a temporada do guia que passou naquele ano. Quando o episódio não tem nome em lugar nenhum, ou o arquivo só traz o ano, o nome
-sai do começo da descrição dele (`js/titulo.js`). Sem descrição em nenhum guia, aparece a data em que passou (`js/exibido.js`). Se faltar a descrição, o site procura de novo no TMDB e depois no [TVmaze](https://www.tvmaze.com) (dados CC BY-SA).
+sai do começo da descrição dele (`js/titulo.js`). Sem descrição em nenhum guia, entra uma geral, com a sinopse da série e a data ou o ano do episódio (`js/exibido.js`). Se faltar a descrição, o site procura de novo no TMDB e depois no [TVmaze](https://www.tvmaze.com) (dados CC BY-SA).
 
 ### Onde colocar a chave do TMDB
 

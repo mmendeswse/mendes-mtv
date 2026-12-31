@@ -3,7 +3,7 @@ import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as tvmaze from "./tvmaze.js";
-import { pelaData } from "./exibido.js";
+import { geral } from "./exibido.js";
 import { soNumero, tituloDe } from "./titulo.js";
 import { alinharTemporada, anoDosNomes, corrida, emLinha, fichaDe, generico, noOutroGuia, temSinopse, temporadaDoAno } from "./casar.js";
 import { interpretar, legendasDoVideo, normalizar, semExtensao, nomeDoDVD } from "./nomes.js";
@@ -123,15 +123,16 @@ function montarEpisodios(it) {
     const n2 = e !== null && !temSinopse(d) ? noOutroGuia({ e, nome: a.nomeEpisodio }, d, eps, mais) : null, x = n2 !== null ? mais[n2] : null, outra = (l) => (l === "pt" ? "en" : "pt");
     const nomes = [T === "pt" && d?.pt2?.titulo, d?.[T]?.titulo, d?.[outra(T)]?.titulo].map((y) => (y && g?.parte ? `${y} (${g.parte})` : y));      // o TMDB tem as partes juntas
     const doGuia = [T === "pt" && x?.pt2?.titulo, x?.en.titulo], so = soNumero(a.nomeEpisodio), doArquivo = a.nomeEpisodio && !so && normalizar(a.nomeEpisodio) !== normalizar(x?.en.titulo) ? [a.nomeEpisodio] : [];
-    const achada = (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || (S === "pt" && x?.pt2?.sinopse) || x?.en.sinopse || "", data = achada ? null : pelaData(d?.data, S);
-    const sinopse = achada || data?.sinopse || "";
+    const achada = (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || (S === "pt" && x?.pt2?.sinopse) || x?.en.sinopse || "", ano = so && /^(19|20)\d\d$/.test(a.nomeEpisodio) ? a.nomeEpisodio : "";
+    const comum = achada || e === null || !it.ficha ? null : geral({ data: d?.data, ano, sobre: it.sinopse, serie: it.titulo, temporada: a.temporada, episodio: e }, S);
+    const sinopse = achada || comum?.sinopse || "";
     // sem nome em lugar nenhum: o nome sai da descrição; sem descrição, a data em que passou; sem ela, o número, com o ano que estiver no arquivo
-    const semNome = () => (e === null ? nome : tituloDe(achada) || data?.titulo || "Episódio " + e + (so && /^(19|20)\d\d$/.test(a.nomeEpisodio) ? ` (${a.nomeEpisodio})` : ""));
+    const semNome = () => (e === null ? nome : tituloDe(achada) || comum?.titulo || "Episódio " + e + (ano ? ` (${ano})` : ""));
     mapa.set(k, {
       chave: `${a.grupo}|${k}`, item: it, arquivo: a, versoes: [a], temporada: a.temporada, episodio: e,
       numero: e === null ? "" : a.episodios.length > 1 ? `${e}–${a.episodios.at(-1)}` : String(e),
       titulo: [...nomes, ...doArquivo, ...doGuia].find((y) => !generico(y)) || semNome(),
-      sinopse, soData: !!data, foto: g?.parte ? "" : d?.foto || "", minutos: g?.parte ? 0 : d?.minutos || 0, guia: { n: d ? g.n : null, ns: d ? g.ns || [g.n] : [], mais: n2 }
+      sinopse, geral: !!comum, foto: g?.parte ? "" : d?.foto || "", minutos: g?.parte ? 0 : d?.minutos || 0, guia: { n: d ? g.n : null, ns: d ? g.ns || [g.n] : [], mais: n2 }
     });
   }
   // especiais por último
