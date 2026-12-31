@@ -99,8 +99,8 @@ export function destaque(n) {
 }
 export function inicio() {
   if (!destaques.some((i) => B.porId.has(i))) escolherDestaques();
-  const filmes = bib.daSecao("filme"), series = bib.daSecao("serie"), resto = B.itens.filter((i) => !i.anime), novos = [...B.itens].sort((a, b) => b.adicionado - a.adicionado);
-  const nota = (l) => [...l].sort((a, b) => b.nota - a.nota || b.adicionado - a.adicionado);
+  const filmes = bib.daSecao("filme"), series = bib.daSecao("serie"), resto = B.itens.filter((i) => !i.anime), novos = bib.emSequencia([...B.itens].sort((a, b) => b.adicionado - a.adicionado));
+  const nota = (l) => bib.emSequencia([...l].sort((a, b) => b.nota - a.nota || b.adicionado - a.adicionado));
   return (destaque(0) || `<div class="respiro"></div>`) + `<div class="fileiras">` +
     fileira("continuar", "Continuar assistindo", bib.continuar(), { edita: true }) +
     fileira("lista", "Minha Lista", bib.minhaLista(), { tudo: "#/lista", edita: true }) +
@@ -114,7 +114,7 @@ export const rodape = () => `<footer class="rodape">Fichas e imagens do <a href=
 export function grade(titulo, itens, { genero = "", ordem = "nome", rota = "", vazio = "Nada por aqui ainda." } = {}) {
   const gs = bib.generos(itens).map(([g]) => g).sort((a, b) => a.localeCompare(b, "pt-BR"));
   const l = genero ? itens.filter((i) => i.generos.includes(genero)) : itens;
-  const por = { nome: null, novos: (a, b) => b.adicionado - a.adicionado, ano: (a, b) => (b.ano || 0) - (a.ano || 0), nota: (a, b) => b.nota - a.nota }[ordem], pronta = por ? [...l].sort(por) : l;
+  const por = { nome: null, novos: (a, b) => b.adicionado - a.adicionado, ano: (a, b) => (b.ano || 0) - (a.ano || 0), nota: (a, b) => b.nota - a.nota }[ordem], pronta = !por ? l : ordem === "ano" ? [...l].sort(por) : bib.emSequencia([...l].sort(por));
   const op = (v, t, s) => `<option value="${esc(v)}" ${v === s ? "selected" : ""}>${esc(t)}</option>`;
   return `<div class="pagina"><header class="cabeca"><h1>${esc(titulo)}</h1><span class="conta">${l.length}</span>${rota ? `<div class="filtros">
     ${gs.length ? `<select data-filtro="genero" aria-label="Gênero">${op("", "Todos os gêneros", genero)}${gs.map((g) => op(g, g, genero)).join("")}</select>` : ""}

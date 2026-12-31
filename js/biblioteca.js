@@ -3,6 +3,7 @@ import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as tvmaze from "./tvmaze.js";
+import { soNumero, tituloDe } from "./titulo.js";
 import { alinharTemporada, corrida, emLinha, fichaDe, generico, noOutroGuia, temSinopse } from "./casar.js";
 import { interpretar, legendasDoVideo, normalizar, semExtensao, nomeDoDVD } from "./nomes.js";
 import { ajustes, progresso, lista, correcoes, visuais } from "./banco.js";
@@ -30,6 +31,16 @@ function interpretarTudo() {
 const legivel = (n) => (n && !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(n) ? n : "");
 const VAZIA = { titulo: "", sinopse: "", poster: "", slogan: "", logo: "" };
 const ordem = (a, b) => a.titulo.localeCompare(b.titulo, "pt-BR", { numeric: true, sensitivity: "base" });
+/** A mesma lista, com os filmes de cada sequência juntos e na ordem de assistir, no lugar do que vinha antes. */
+export function emSequencia(itens) {
+  const grupos = new Map(), r = [];
+  for (const i of itens) {
+    const k = i.colecao && i.ficha.colecao; if (!k) { r.push([i]); continue; }
+    if (!grupos.has(k)) { grupos.set(k, []); r.push(grupos.get(k)); } grupos.get(k).push(i);
+  }
+  for (const g of grupos.values()) g.sort((a, b) => a.colecao.parte - b.colecao.parte);
+  return r.flat();
+}
 
 export function montar() {
   const grupos = new Map();
@@ -41,7 +52,7 @@ export function montar() {
     if (f.tipo === "serie") it.tipo = "serie";
     it.chaves.add(f.grupo); it.arquivos.push(f); it.adicionado = Math.max(it.adicionado, f.data || 0);
   }
-  B.itens = [...grupos.values()].map(vestir).sort(ordem);
+  B.itens = emSequencia([...grupos.values()].map(vestir).sort(ordem));
   B.porId = new Map(B.itens.map((i) => [i.id, i]));
 }
 
@@ -110,13 +121,15 @@ function montarEpisodios(it) {
     const eps = it.ficha?.temporadas?.[a.temporada], mais = it.ficha?.mais?.t[a.temporada], g = e !== null ? guias[a.temporada]?.get(e) : null, d = fichaDe(eps, g);
     const n2 = e !== null && !temSinopse(d) ? noOutroGuia({ e, nome: a.nomeEpisodio }, d, eps, mais) : null, x = n2 !== null ? mais[n2] : null, outra = (l) => (l === "pt" ? "en" : "pt");
     const nomes = [T === "pt" && d?.pt2?.titulo, d?.[T]?.titulo, d?.[outra(T)]?.titulo].map((y) => (y && g?.parte ? `${y} (${g.parte})` : y));      // o TMDB tem as partes juntas
-    const doGuia = [T === "pt" && x?.pt2?.titulo, x?.en.titulo], doArquivo = a.nomeEpisodio && normalizar(a.nomeEpisodio) !== normalizar(x?.en.titulo) ? [a.nomeEpisodio] : [];
+    const doGuia = [T === "pt" && x?.pt2?.titulo, x?.en.titulo], so = soNumero(a.nomeEpisodio), doArquivo = a.nomeEpisodio && !so && normalizar(a.nomeEpisodio) !== normalizar(x?.en.titulo) ? [a.nomeEpisodio] : [];
+    const sinopse = (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || (S === "pt" && x?.pt2?.sinopse) || x?.en.sinopse || "";
+    // sem nome em lugar nenhum: o nome sai da descrição; sem descrição, fica o número, com o ano que estiver no arquivo
+    const semNome = () => (e === null ? nome : tituloDe(sinopse) || "Episódio " + e + (so && /^(19|20)\d\d$/.test(a.nomeEpisodio) ? ` (${a.nomeEpisodio})` : ""));
     mapa.set(k, {
       chave: `${a.grupo}|${k}`, item: it, arquivo: a, versoes: [a], temporada: a.temporada, episodio: e,
       numero: e === null ? "" : a.episodios.length > 1 ? `${e}–${a.episodios.at(-1)}` : String(e),
-      titulo: [...nomes, ...doArquivo, ...doGuia].find((y) => !generico(y)) || (e !== null ? "Episódio " + e : nome),
-      sinopse: (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || (S === "pt" && x?.pt2?.sinopse) || x?.en.sinopse || "",
-      foto: g?.parte ? "" : d?.foto || "", minutos: g?.parte ? 0 : d?.minutos || 0, guia: { n: d ? g.n : null, ns: d ? g.ns || [g.n] : [], mais: n2 }
+      titulo: [...nomes, ...doArquivo, ...doGuia].find((y) => !generico(y)) || semNome(),
+      sinopse, foto: g?.parte ? "" : d?.foto || "", minutos: g?.parte ? 0 : d?.minutos || 0, guia: { n: d ? g.n : null, ns: d ? g.ns || [g.n] : [], mais: n2 }
     });
   }
   // especiais por último
@@ -207,6 +220,8 @@ function faltaColecao(f, info, tudo) {
 const faltaLogos = (f) => !!f.id && (f.logos === undefined || f.estudio === undefined);
 /** Ficha antiga, sem o idioma, de uma pasta com o nome em português: precisa dele para escolher o nome. */
 const faltaIdioma = (f, info) => !!f.id && f.idioma === undefined && f.pt.titulo !== f.en.titulo && nomeBrasileiro(f, [info.titulo]);
+/** A sinopse do título ainda não existia em português quando a ficha foi guardada: confere de novo a cada semana. */
+const faltaResumo = (f, tudo) => !!f.id && !f.pt.sinopse?.trim() && (tudo || Date.now() - (f.resumo || f.em) > 7 * DIA);
 const colecoes = new Map();                          // dois filmes da mesma coleção não a pedem duas vezes
 function pegarColecao(id) {
   if (!colecoes.has(id)) colecoes.set(id, tmdb.colecao(id).then(async (c) => { B.fichas.set("colecao:" + id, c); await banco.gravarFicha("colecao:" + id, c); }).finally(() => colecoes.delete(id)));
@@ -219,7 +234,7 @@ export async function completar({ tudo = false } = {}) {
   const fila = [];
   if (ajustes.chave && navigator.onLine !== false) for (const [k, g] of juntarGrupos()) {
     const f = B.fichas.get(k);
-    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length || faltaMais(f, g, tudo).length || faltaColecao(f, g.info, tudo) || faltaIdioma(f, g.info) || faltaLogos(f)) fila.push([k, g]);
+    if (!f || outra(f, certoDe(k, g.info), g.info) || (!f.id && (tudo || f.busca !== BUSCA || Date.now() - f.em > 7 * DIA)) || faltaTemporada(f, g, tudo).length || faltaMais(f, g, tudo).length || faltaColecao(f, g.info, tudo) || faltaIdioma(f, g.info) || faltaLogos(f) || faltaResumo(f, tudo)) fila.push([k, g]);
   }
   if (fila.length) {
     B.buscando = { feito: 0, total: fila.length }; B.parou = ""; avisar("estado");
@@ -265,6 +280,10 @@ async function buscarFicha(k, g, { renovar = false, tudo = false } = {}) {
   if (f.id && f.logos === undefined) f = { ...f, logos: await tmdb.logos(f.tipo || g.info.tipo, f.id) };
   if (f.id && f.estudio === undefined) f = { ...f, estudio: await tmdb.estudioDe(f.tipo || g.info.tipo, f.id) };
   if (faltaIdioma(f, g.info)) f = { ...f, idioma: await tmdb.idiomaDe(f.tipo || g.info.tipo, f.id) };
+  if (faltaResumo(f, tudo)) {
+    const sinopse = await tmdb.sinopseDe(f.tipo || g.info.tipo, f.id), { sinopse: _, ...pt2 } = f.pt2 || {};
+    f = { ...f, resumo: Date.now(), ...(sinopse ? { pt: { ...f.pt, sinopse }, pt2 } : {}) };
+  }
   B.fichas.set(k, f); await banco.gravarFicha(k, f);
 }
 /** Animes e desenhos de um lado, filmes e séries do outro. */
@@ -304,7 +323,7 @@ export function alternarLista(it) {
   if (naLista(it)) for (const k of it.chaves) delete lista[k]; else lista[[...it.chaves][0]] = Date.now();
   banco.salvarLista(); return naLista(it);
 }
-export const minhaLista = () => B.itens.filter(naLista).sort((a, b) => Math.max(...[...b.chaves].map((k) => lista[k] || 0)) - Math.max(...[...a.chaves].map((k) => lista[k] || 0)));
+export const minhaLista = () => emSequencia(B.itens.filter(naLista).sort((a, b) => Math.max(...[...b.chaves].map((k) => lista[k] || 0)) - Math.max(...[...a.chaves].map((k) => lista[k] || 0))));
 
 export const seguinte = (v) => { const l = v.item.videos, p = l[l.indexOf(v) + 1]; return p && (v.item.tipo === "serie" || (v.parte && p.parte > v.parte)) ? p : null; };
 /** O que tocar ao apertar "Assistir": o que ficou no meio, ou o próximo depois do último visto. */
