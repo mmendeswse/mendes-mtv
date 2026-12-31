@@ -3,6 +3,7 @@ import * as banco from "./banco.js";
 import * as pasta from "./pasta.js";
 import * as tmdb from "./tmdb.js";
 import * as tvmaze from "./tvmaze.js";
+import { batizar } from "./batismo.js";
 import { geral } from "./exibido.js";
 import { soNumero, tituloDe } from "./titulo.js";
 import { alinharTemporada, anoDosNomes, corrida, emLinha, fichaDe, generico, noOutroGuia, temSinopse, temporadaDoAno } from "./casar.js";
@@ -126,17 +127,20 @@ function montarEpisodios(it) {
     const achada = (S === "pt" && d?.pt2?.sinopse) || d?.[S]?.sinopse || d?.[outra(S)]?.sinopse || (S === "pt" && x?.pt2?.sinopse) || x?.en.sinopse || "", ano = so && /^(19|20)\d\d$/.test(a.nomeEpisodio) ? a.nomeEpisodio : "";
     const comum = achada || e === null || !it.ficha ? null : geral({ data: d?.data, ano, sobre: it.sinopse, serie: it.titulo, temporada: a.temporada, episodio: e }, S);
     const sinopse = achada || comum?.sinopse || "";
-    // sem nome em lugar nenhum: o nome sai da descrição; sem descrição, a data em que passou; sem ela, o número, com o ano que estiver no arquivo
+    // sem nome em lugar nenhum: em português, o nome é criado (abaixo); em inglês, sai da descrição, da data ou do número
     const semNome = () => (e === null ? nome : tituloDe(achada) || comum?.titulo || "Episódio " + e + (ano ? ` (${ano})` : ""));
+    const conhecido = [...nomes, ...doArquivo, ...doGuia].find((y) => !generico(y)), criar = !conhecido && e !== null && S === "pt" && !!it.ficha;
     mapa.set(k, {
       chave: `${a.grupo}|${k}`, item: it, arquivo: a, versoes: [a], temporada: a.temporada, episodio: e,
       numero: e === null ? "" : a.episodios.length > 1 ? `${e}–${a.episodios.at(-1)}` : String(e),
-      titulo: [...nomes, ...doArquivo, ...doGuia].find((y) => !generico(y)) || semNome(),
+      titulo: conhecido || semNome(), criar: criar && { descricao: achada, noGuia: { id: it.ficha.id, t: it.ficha.guias?.[a.temporada]?.n || a.temporada, n: g?.n } },
       sinopse, geral: !!comum, foto: g?.parte ? "" : d?.foto || "", minutos: g?.parte ? 0 : d?.minutos || 0, guia: { n: d ? g.n : null, ns: d ? g.ns || [g.n] : [], mais: n2 }
     });
   }
   // especiais por último
   it.videos = [...mapa.values()].sort((a, b) => (a.temporada || 999) - (b.temporada || 999) || (a.episodio ?? 9999) - (b.episodio ?? 9999) || a.titulo.localeCompare(b.titulo));
+  const usados = new Set(it.videos.filter((v) => !v.criar).map((v) => v.titulo)), comedia = it.generos.includes("Comédia");
+  for (const v of it.videos) if (v.criar) v.titulo = batizar({ ...v.criar, temporada: v.temporada, episodio: v.episodio, comedia }, usados);
   for (const v of it.videos) v.sub = `T${v.temporada}${v.numero ? ":E" + v.numero : ""}`;
   it.temporadas = [...new Set(it.videos.map((v) => v.temporada))];
 }
