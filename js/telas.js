@@ -64,7 +64,7 @@ export function botaoAssistir(it) {
 /** redondo: só o sinal, como no cartão da prévia. */
 export const botaoLista = (it, redondo = false) => { const s = bib.naLista(it); if (redondo) return `<button class="botao bola" data-acao="lista" data-id="${esc(it.id)}" aria-pressed="${s}" aria-label="Minha Lista" title="${s ? "Tirar da Minha Lista" : "Pôr na Minha Lista"}">${icone(s ? "certo" : "mais")}</button>`; return `<button class="botao" data-acao="lista" data-id="${esc(it.id)}" aria-pressed="${s}">${icone(s ? "certo" : "mais")}Minha Lista</button>`; };
 
-/** O que está passando, por cima do vídeo parado há um tempo (js/player.js). segundos: a duração do arquivo aberto. */
+/** O que está passando, por cima do vídeo pausado (js/player.js). segundos: a duração do arquivo aberto. */
 export function pausado(v, segundos) {
   const it = v.item, serie = it.tipo === "serie", min = Math.round((segundos > 0 && isFinite(segundos) ? segundos : bib.tamanho(v)) / 60) || (serie ? 0 : it.minutos), texto = (serie && v.sinopse) || it.sinopse;
   const linha = [it.ano, min ? duracao(min) : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("") + (it.nota ? `<b class="nota">★ ${it.nota.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</b>` : "") + (it.classificacao ? `<span class="idade i${esc(it.classificacao.replace(/\W/g, ""))}">${esc(it.classificacao)}</span>` : "");

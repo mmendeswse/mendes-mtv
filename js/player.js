@@ -41,13 +41,11 @@ export async function tocar(v, { doInicio = false } = {}) {
   p.addEventListener("click", (e) => {
     const b = e.target.closest("[data-p]");
     if (b) return comando(b.dataset.p, b);
-    if (e.target === video || e.target.closest(".falas")) { if (!$(".p-menu", p).hidden) menu(false); else if (!pc?.tablet) comando("play"); else if (!eu.quieto) p.classList.add("quieto"); }       // no tablet, tocar na tela mostra e esconde os botões
+    if (e.target === video || e.target.closest(".falas")) { if (!$(".p-menu", p).hidden) menu(false); else if (!pc?.tablet) comando("play"); else if (p.classList.contains("parado")) informar(false); else if (!eu.quieto) p.classList.add("quieto"); }       // no tablet, tocar na tela mostra e esconde os botões
   }, sig);
-  p.addEventListener("touchstart", () => { eu.quieto = p.classList.contains("quieto") || p.classList.contains("parado"); }, { ...sig, capture: true, passive: true });
+  p.addEventListener("touchstart", () => { eu.quieto = p.classList.contains("quieto"); }, { ...sig, capture: true, passive: true });
   p.addEventListener("dblclick", (e) => { if (e.target === video) comando(!pc?.tablet ? "tela" : e.clientX < innerWidth / 2 ? "re" : "av"); }, sig);
-  for (const ev of ["touchstart", "keydown", "focusin"]) p.addEventListener(ev, acordar, sig);
-  // quando a tela muda debaixo do mouse parado, o Chrome avisa que ele "mexeu", no mesmo lugar
-  p.addEventListener("mousemove", (e) => { const onde = e.screenX + "," + e.screenY; if (onde !== eu.mouse) { eu.mouse = onde; acordar(); } }, sig);
+  for (const ev of ["mousemove", "touchstart", "keydown", "focusin"]) p.addEventListener(ev, acordar, sig);
   document.addEventListener("keydown", teclado, sig);
   window.addEventListener("pagehide", guardar, sig);
 
@@ -66,7 +64,7 @@ export async function tocar(v, { doInicio = false } = {}) {
     if (!eu.ouviu && !eu.conv && !(eu.info && !eu.audios.length) && !video.paused && video.currentTime - (eu.inicio ??= video.currentTime) > 1.5) { eu.ouviu = true; if ((pc || navigator.userAgentData) && video.webkitAudioDecodedByteCount === 0) falhou("som"); }
   }, sig);
   video.addEventListener("seeking", () => { if (!eu.ouviu) eu.inicio = undefined; }, sig);
-  for (const ev of ["play", "pause"]) video.addEventListener(ev, () => { const b = $("[data-p=play]", p); if (b) b.innerHTML = icone(video.paused ? "play" : "pausa"); acordar(); if (video.paused) guardar(); }, sig);
+  for (const ev of ["play", "pause"]) video.addEventListener(ev, () => { const b = $("[data-p=play]", p); if (b) b.innerHTML = icone(video.paused ? "play" : "pausa"); acordar(); informar(video.paused, 250); if (video.paused) guardar(); }, sig);
   video.addEventListener("waiting", () => { $(".girando", p).hidden = false; }, sig);
   for (const ev of ["playing", "canplay", "error"]) video.addEventListener(ev, () => { $(".girando", p).hidden = true; }, sig);
   video.addEventListener("error", () => falhou(video.motivo || "formato"), sig);
@@ -76,7 +74,7 @@ export async function tocar(v, { doInicio = false } = {}) {
       eu.pulou = video.currentTime + 3; ligar(eu, {}, eu.pulou); return;
     }
     { const d = video.duration || video.currentTime; bib.anotar(v, d, d); } if (prox && ajustes.proximo) contarProximo(prox); else if (prox) acordar(); else sair(); }, sig);
-  tempo.addEventListener("input", () => { if (video.duration) { video.currentTime = tempo.value * video.duration; tempoNaTela(); } }, sig);
+  tempo.addEventListener("input", () => { if (video.duration) { video.currentTime = tempo.value * video.duration; tempoNaTela(); verImagem(); } }, sig);
   tempo.addEventListener("mousemove", (e) => { const d = $(".p-dica", p), r = tempo.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); d.hidden = !video.duration; d.textContent = relogio(f * video.duration); d.style.left = f * 100 + "%"; }, sig);
   tempo.addEventListener("mouseleave", () => { $(".p-dica", p).hidden = true; }, sig);
   $(".p-volume", p).addEventListener("input", (e) => { video.volume = ajustes.volume = +e.target.value; video.muted = false; somNaTela(); salvarAjustes(); }, sig);
@@ -163,26 +161,29 @@ function guardar() { const { v, video } = a || {}; if (video?.duration && isFini
 
 if (pc?.tablet) globalThis.mendesGuardar = () => { if (a) guardar(); };       // o aplicativo chama quando sai da frente
 
-const PARADO = 2 * 60000;                            // pausado este tempo, sem ninguém mexer: mostra o que está passando
 let dorme, espera;
 function acordar() {
-  const p = caixa(); p.classList.remove("quieto", "parado"); clearTimeout(dorme); clearTimeout(espera);
-  const t = $(".p-parado", p); if (t) t.hidden = true;
-  if (a?.video.paused) espera = setTimeout(mostrarParado, PARADO);
+  const p = caixa(); p.classList.remove("quieto"); clearTimeout(dorme);
   dorme = setTimeout(() => { if (a && !a.video.paused && $(".p-menu", p).hidden) p.classList.add("quieto"); }, 2800);
 }
 
-function mostrarParado() {
-  const p = caixa(); if (!a || !a.video.paused || a.video.ended || !$(".p-painel", p).hidden) return;
-  if (!$(".p-menu", p).hidden || document.querySelector("dialog[open]")) { espera = setTimeout(mostrarParado, PARADO); return; }
-  const t = $(".p-parado", p); t.innerHTML = pausado(a.v, a.video.duration); t.hidden = false; p.classList.add("parado");
+/** Com o vídeo pausado, mostra por cima dele o que está passando. depois: em quanto tempo, para uma parada de passagem não piscar na tela. */
+function informar(sim, depois = 0) {
+  const p = caixa(), t = $(".p-parado", p); clearTimeout(espera); if (!t) return;
+  if (!sim) { t.hidden = true; p.classList.remove("parado"); return; }
+  espera = setTimeout(() => {
+    if (!a || !a.video.paused || a.video.ended || !$(".p-painel", p).hidden || !$(".p-menu", p).hidden || !t.hidden) return;
+    t.innerHTML = pausado(a.v, a.video.duration); t.hidden = false; p.classList.add("parado");
+  }, depois);
 }
+/** Pausado e procurando um ponto do vídeo: deixa ver a imagem, e as informações voltam em seguida. */
+function verImagem() { if (a.video.paused) { informar(false); informar(true, 3000); } }
 
 function comando(c, b) {
   const { video, v } = a;
   if (c === "play") video.paused ? video.play().catch(() => {}) : video.pause();
-  else if (c === "re") video.currentTime = Math.max(0, video.currentTime - 10);
-  else if (c === "av") video.currentTime = Math.min(video.duration || 0, video.currentTime + 10);
+  else if (c === "re") { video.currentTime = Math.max(0, video.currentTime - 10); verImagem(); }
+  else if (c === "av") { video.currentTime = Math.min(video.duration || 0, video.currentTime + 10); verImagem(); }
   else if (c === "mudo") { video.muted = !video.muted; somNaTela(); }
   else if (c === "tela") document.fullscreenElement ? document.exitFullscreen() : caixa().requestFullscreen ? caixa().requestFullscreen().catch(() => {}) : video.webkitEnterFullscreen?.();
   else if (c === "pip") document.pictureInPictureElement ? document.exitPictureInPicture() : video.requestPictureInPicture?.().catch(() => aviso("Não foi possível abrir a janela flutuante."));
@@ -283,7 +284,7 @@ function desenharFala(eu) {
   setTimeout(() => requestAnimationFrame(() => desenharFala(eu)), 60);
 }
 function menu(abrir) {
-  const m = $(".p-menu", caixa()); m.hidden = !abrir; $("[data-p=menu]", caixa()).setAttribute("aria-expanded", abrir); acordar();
+  const m = $(".p-menu", caixa()); m.hidden = !abrir; $("[data-p=menu]", caixa()).setAttribute("aria-expanded", abrir); acordar(); informar(!abrir && a.video.paused);
   if (!abrir) return;
   const op = (attr, texto, sim) => `<button ${attr} aria-pressed="${!!sim}">${sim ? icone("certo") : "<i></i>"}${esc(texto)}</button>`;
   m.innerHTML = `<div class="p-faixas"><h3>Áudio</h3>${a.audios.map((x, i) => op(`data-p="audio" data-i="${i}"`, x.rotulo, a.audio === x)).join("") || `<p class="ajuda">Não consegui ler os áudios deste arquivo.</p>`}</div><div class="p-faixas"><h3>Legendas</h3>${op('data-p="legenda" data-i="-1"', "Desligadas", !a.faixa)}${a.faixas.map((l, i) => op(`data-p="legenda" data-i="${i}"`, l.rotulo, a.faixa === l)).join("")}

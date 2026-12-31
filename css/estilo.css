@@ -252,10 +252,10 @@ summary { cursor: pointer; color: var(--texto); font-weight: 500; }
 .p-base { bottom: 0; background: linear-gradient(transparent, rgb(0 0 0 / .85)); padding-top: 70px; pointer-events: none; }
 .p-base > * { pointer-events: auto; }
 .quieto :is(.p-topo, .p-base):not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
-.p-parado { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 16px; padding: 90px clamp(20px, 5.5vw, 96px) 140px; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / .88), rgb(0 0 0 / .62) 55%, rgb(0 0 0 / .45)); animation: chega .5s ease both; }
+.p-parado { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 16px; padding: 90px clamp(20px, 5.5vw, 96px) 140px; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / .88), rgb(0 0 0 / .62) 55%, rgb(0 0 0 / .45)); animation: chega .3s ease both; }
 .p-parado[hidden] { display: none; } .p-parado > * { max-width: min(640px, 100%); } .p-parado .selos { font-size: 18px; } .p-parado .qual { font-size: 20px; } .p-parado .nomao { font-size: clamp(30px, 4.6vw, 64px); } .p-parado .nomao img { max-height: min(170px, 26vh); }
 .p-parado .sinopse { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; } @media (max-height: 560px) { .p-parado { padding-block: 60px 110px; gap: 9px; } .p-parado .sinopse { -webkit-line-clamp: 3; font-size: 15px; } }
-#player.parado { cursor: none; } .parado :is(.falas, .p-qual, .p-topo > div) { visibility: hidden; }
+.parado :is(.falas, .p-topo > div) { visibility: hidden; }
 @keyframes chega { from { opacity: 0; } }
 .p-linha { position: relative; }
 #player input[type=range] { -webkit-appearance: none; appearance: none; background: none; height: 22px; margin: 0; cursor: pointer; display: block; }

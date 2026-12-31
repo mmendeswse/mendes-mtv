@@ -42,7 +42,6 @@ final class Tocador {
 
     Tocador(Activity tela, Arquivos arq, FrameLayout quadro, Aviso aviso) {
         this.tela = tela; this.arq = arq; this.quadro = quadro; this.aviso = aviso;
-        apagar = () -> quadro.setKeepScreenOn(false);
         disco = linha("disco"); fim = linha("fim");
         som = tela.getSystemService(AudioManager.class);
         foco = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
@@ -108,22 +107,21 @@ final class Tocador {
             switch (e.type) {
                 case MediaPlayer.Event.Playing:
                     if (!abriu) { abriu = true; if (legenda < 0) x.setSpuTrack(-1); x.setVolume(volume); if (ritmo != 1) x.setRate((float) ritmo); if (dvd && t > 0) x.setTime((long) (t * 1000)); contar(id, x, dvd, "abriu"); }
-                    principal.removeCallbacks(apagar); quadro.setKeepScreenOn(true); dizer(id, "play"); break;
-                case MediaPlayer.Event.Paused: principal.removeCallbacks(apagar); principal.postDelayed(apagar, 10 * 60000); dizer(id, "pause"); break;
+                    quadro.setKeepScreenOn(true); dizer(id, "play"); break;
+                case MediaPlayer.Event.Paused: quadro.setKeepScreenOn(false); dizer(id, "pause"); break;
                 case MediaPlayer.Event.Buffering: dizer(id, "enche", "p", Math.round(e.getBuffering())); break;
                 case MediaPlayer.Event.TimeChanged: dizer(id, "tempo", "t", e.getTimeChanged() / 1000.0); break;
                 case MediaPlayer.Event.LengthChanged: dizer(id, "dura", "d", e.getLengthChanged() / 1000.0); break;
                 case MediaPlayer.Event.ESAdded:          // no DVD e no TS as faixas aparecem aos poucos
                     if (!abriu) break; if (semLegenda) x.setSpuTrack(-1);
                     principal.removeCallbacksAndMessages(x); principal.postAtTime(() -> { if (mp == x) contar(id, x, dvd, "faixas"); }, x, SystemClock.uptimeMillis() + 400); break;
-                case MediaPlayer.Event.EndReached: principal.removeCallbacks(apagar); quadro.setKeepScreenOn(false); dizer(id, "fim"); break;
+                case MediaPlayer.Event.EndReached: quadro.setKeepScreenOn(false); dizer(id, "fim"); break;
                 case MediaPlayer.Event.EncounteredError: dizer(id, "erro", "qual", "formato"); break;
                 default:
             }
         });
         semLegenda = legenda < 0; x.play();
     }
-    private final Runnable apagar;      // pausado, a tela fica acesa por mais dez minutos: dá tempo de a página mostrar o que está passando
     private boolean semLegenda = true;
     private void contar(int id, MediaPlayer x, boolean dvd, String tipo) {
         IMedia m = x.getMedia(); if (m == null) return;
@@ -151,7 +149,7 @@ final class Tocador {
     }
     void parar() {
         vez = 0; final MediaPlayer x = mp; final ParcelFileDescriptor p = aberto; mp = null; aberto = null;
-        principal.removeCallbacks(apagar); quadro.setKeepScreenOn(false);
+        quadro.setKeepScreenOn(false);
         if (x == null) { fechar(p); return; }
         x.setEventListener(null); x.detachViews(); quadro.removeAllViews(); quadro.setVisibility(View.GONE); som.abandonAudioFocusRequest(foco);
         fim.post(() -> { x.stop(); x.release(); fechar(p); });

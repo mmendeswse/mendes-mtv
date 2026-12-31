@@ -129,7 +129,7 @@ título e use **Corrigir título**, que também troca só o nome mostrado, a cap
 Quem toca o vídeo é o Chrome. MP4 e a maioria dos MKV com H.264 e som AAC funcionam. AVI não abre, som AC-3
 e DTS fica mudo, e H.265 depende da placa de vídeo. Nesses casos o site avisa e baixa uma lista que o
 [VLC](https://www.videolan.org/vlc/) abre do ponto em que você parou; em séries, com os episódios seguintes.
-Com o vídeo pausado por dois minutos, o player mostra o que está passando: logo, ano, duração, nota, classificação e sinopse. Mexer o mouse, tocar na tela ou dar play faz sumir.
+Ao pausar, o player mostra o que está passando: logo, ano, duração, nota, classificação e sinopse. Some quando o vídeo volta a tocar; no tablet, um toque na tela também tira.
 
 No site, legendas e áudios embutidos no MKV só podem ser trocados no VLC. No programa, dá para trocar no próprio player.
 
